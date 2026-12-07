@@ -41,7 +41,7 @@ roxygen2md aims to:
 - Let you convert in stages through the `scope` argument,
   which helps isolate mostly automated changes from changes that require review.
 - Point at what is left: `find_rd()` lists the roxygen2 comment lines in your R files that still contain Rd-like markup,
-  converted or not, and its result shows in a markers pane when printed in RStudio.
+  whether or not the conversion covers that markup, and its result shows in a markers pane when printed in RStudio.
   Not every line it lists needs converting.
 
 It does not try to:
@@ -50,7 +50,7 @@ It does not try to:
   `roxygen2md()` and `find_rd()` are designed for interactive use, the substitutions are not completely safe,
   and you should carefully examine the results.
 - Find a Markdown translation for every nested construct:
-  `scope = "unlink"` is an optional helper that drops every `\link{}` without options and leaves `\link[pkg]{}` alone,
+  `scope = "unlink"` is an optional helper that strips the `\link{}` wrapper from every link without options, keeping its text, and leaves `\link[pkg]{}` alone,
   which is useful where `\code{...\link{...}...}` has no readable translation,
   and `@seealso` tags or pkgdown's auto-link feature can take over from there.
 - Convert sources in other encodings:
@@ -96,7 +96,7 @@ using `roxygen2md(scope = "none")`, `"simple"` and `"full"` in sequence:
 - `"unlink"` splits complicated `\code{}` tags with embedded `\link{}`
 
 This helps isolating mostly automated changes from changes that require review.
-After this [`find_rd()`](https://roxygen2md.r-lib.org/reference/find_rd.html) shows remaining Rd format artifacts that were not handled by the conversion.
+After this [`find_rd()`](https://roxygen2md.r-lib.org/reference/find_rd.html) shows the lines that still contain Rd-like markup.
 
 See <https://github.com/rstudio/rmarkdown/pull/1583> for an example conversion.
 
@@ -135,7 +135,7 @@ Review carefully, luckily `R CMD check` catches bad links introduced in this sta
 
 ### Manual conversion
 
-The [`find_rd()`](https://roxygen2md.r-lib.org/reference/find_rd.html) functions shows positions of Rd-like comments that were not handled by the conversion.
+The [`find_rd()`](https://roxygen2md.r-lib.org/reference/find_rd.html) function shows the positions of lines that still contain Rd-like markup.
 In RStudio, a markers pane will open.
 
 ## Limitations
