@@ -1,5 +1,13 @@
 # Changelog
 
+## roxygen2md 1.0.1.9041
+
+### Chore
+
+- Auto-update from GitHub Actions.
+
+  Run: <https://github.com/r-lib/roxygen2md/actions/runs/46986777262>
+
 ## roxygen2md 1.0.1.9040
 
 ### Chore
