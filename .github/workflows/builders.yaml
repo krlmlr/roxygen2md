@@ -1,5 +1,6 @@
 # Uploads the checked tarball to win-builder and macbuilder with the reusable workflow of krlmlr/r-release-actions,
 # and reports both on the checklist pull request.
+# The section "How a release flows" of its README explains the release branch, the date commit and the checklist pull request.
 # It builds nothing: it takes the tarball from a green run of R-CMD-check.yaml on the same commit.
 # Every upload is started by hand, because each one sends an email:
 # `gh workflow run builders.yaml --repo r-lib/roxygen2md --ref <branch>`.

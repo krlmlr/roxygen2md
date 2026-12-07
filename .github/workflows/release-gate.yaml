@@ -1,6 +1,7 @@
 # Checks that a commit is ready for a CRAN release with the reusable workflow of krlmlr/r-release-actions:
 # it fails on what CRAN requires, reports on what CRAN expects,
 # and keeps one comment on the checklist pull request.
+# The section "How a release flows" of its README explains the release branch, the date commit and the checklist pull request.
 # Dispatch it by hand on the release branch after the date commit and the run of R-CMD-check.yaml on it,
 # and again after every change to it:
 # `gh workflow run release-gate.yaml --repo r-lib/roxygen2md --ref <branch>`.
