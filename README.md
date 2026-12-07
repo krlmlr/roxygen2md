@@ -34,21 +34,24 @@ The substitutions are not completely safe, please carefully examine the results!
 
 roxygen2md aims to:
 
-- Replace Rd syntax with its Markdown equivalent throughout a package's roxygen2 comments,
-  covering `\emph{}`, `\bold{}` and `\strong{}`, `\href{}`, `\url{}`, `\code{}` and the `\link{}` variants.
-- Enable Markdown in roxygen blocks by editing `DESCRIPTION` if necessary.
+- Replace Rd syntax with its Markdown equivalent in the roxygen2 comments of the package's R files,
+  covering `\emph{}`, `\bold{}` and `\strong{}`, `\href{}`, `\url{}`, `\code{}`, the `\link{}` variants and `\linkS4class{}`.
+- Enable Markdown in roxygen blocks: the `Roxygen` field is added to `DESCRIPTION` when it is missing,
+  and when the field exists without Markdown enabled, you are told what to change.
 - Let you convert in stages through the `scope` argument,
-  which helps isolating mostly automated changes from changes that require review.
-- Point at what is left: `find_rd()` enumerates the Rd elements in your R scripts that the conversion did not handle,
-  in a markers pane when you are in RStudio.
+  which helps isolate mostly automated changes from changes that require review.
+- Point at what is left: `find_rd()` lists the roxygen2 comment lines in your R files that still contain Rd-like markup,
+  converted or not, and its result shows in a markers pane when printed in RStudio.
+  Not every line it lists needs converting.
 
-It is explicitly not trying to:
+It does not try to:
 
 - Run unattended:
-  both functions are designed for interactive use, the substitutions are not completely safe,
+  `roxygen2md()` and `find_rd()` are designed for interactive use, the substitutions are not completely safe,
   and you should carefully examine the results.
 - Find a Markdown translation for every nested construct:
-  `scope = "unlink"` splits up complex instances of `\code{...\link{...}...}` instead,
+  `scope = "unlink"` is an optional helper that drops every `\link{}` without options and leaves `\link[pkg]{}` alone,
+  which is useful where `\code{...\link{...}...}` has no readable translation,
   and `@seealso` tags or pkgdown's auto-link feature can take over from there.
 - Convert sources in other encodings:
   the package's `DESCRIPTION` must declare `UTF-8` or `ASCII`, so recode your files first if it does not.
