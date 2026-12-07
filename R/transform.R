@@ -2,13 +2,7 @@ transform_files <- function(files, scope) {
   force(scope)
 
   transformer <- function(text) {
-    roxy_lines <- get_roxy_lines(text)
-
-    new_text <- text
-    collapsed_text <- paste(text[roxy_lines], collapse = "\n")
-    new_text[roxy_lines] <- strsplit(markdownify(collapsed_text, scope), "\n")[[1]]
-
-    new_text
+    transform_roxy_lines(text, scope)
   }
 
   changed <- transform_lines(files, transformer)
@@ -27,6 +21,39 @@ transform_files <- function(files, scope) {
   }
 
   invisible(changed)
+}
+
+transform_roxy_lines <- function(text, scope) {
+  roxy_lines <- get_roxy_lines(text)
+  collapsed_text <- paste(text[roxy_lines], collapse = "\n")
+
+  if (scope == "full" && has_rd_list(collapsed_text)) {
+    # Converting a list changes the number of lines
+    return(transform_roxy_blocks(text, roxy_lines, scope))
+  }
+
+  new_text <- text
+  new_text[roxy_lines] <- strsplit(markdownify(collapsed_text, scope), "\n")[[1]]
+
+  new_text
+}
+
+# Like `transform_roxy_lines()`, but converts each block of roxygen comments on its own,
+# and supports transformations that add or remove lines.
+transform_roxy_blocks <- function(text, roxy_lines, scope) {
+  runs <- rle(as.vector(roxy_lines))
+  ends <- cumsum(runs$lengths)
+  starts <- ends - runs$lengths + 1L
+
+  blocks <- map(seq_along(ends), function(i) {
+    block <- text[seq.int(starts[[i]], ends[[i]])]
+    if (!runs$values[[i]]) {
+      return(block)
+    }
+    split_lines(markdownify(paste(block, collapse = "\n"), scope))
+  })
+
+  unlist(blocks)
 }
 
 get_roxy_lines <- function(text) {

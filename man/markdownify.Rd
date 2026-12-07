@@ -39,6 +39,10 @@ With \code{scope = "full"}, the following elements are converted in addition:
 \itemize{
 \item \verb{\\\code{\\link{}}} and \verb{\\\link{}}, with \verb{[]} options
 \item \verb{\\\linkS4class{}}
+\item \verb{\\\\itemize\{\}} and \verb{\\\\enumerate\{\}}, to Markdown lists.
+Both \verb{\\\\item text} and \verb{\\\\item\{text\}} are understood, also in nested lists.
+A list that contains anything else, such as \verb{\\\\item\{term\}\{definition\}},
+or whose braces do not match, is left unchanged, and so is \verb{\\\\describe\{\}}.
 }
 
 With \code{scope = "unlink"}, \emph{only} the following elements are translated:

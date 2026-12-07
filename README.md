@@ -22,6 +22,7 @@ The following Rd code is converted to the Markdown equivalent:
 - `\url{}`
 - `\code{...}`
 - Various variants of `\code{\link{...}}` and `\code{\link[...]{...}}` (only with `scope = "full"`, see below)
+- `\itemize{}` and `\enumerate{}`, to Markdown lists (only with `scope = "full"`)
 
 If necessary, `DESCRIPTION` is edited to enable Markdown in roxygen blocks.
 You'll need `roxygen2` version 6.0.0 or later.
