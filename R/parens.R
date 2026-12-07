@@ -24,6 +24,10 @@ check_functions <- function(functions, call = caller_env()) {
 # that consist of a name in `functions`.
 # Everything that is not clearly prose is left alone.
 add_parens <- function(text, functions) {
+  if (is.na(text)) {
+    return(text)
+  }
+
   lines <- strsplit(paste0(text, "\n"), "\n", fixed = TRUE)[[1]]
   content <- sub("^\\s*#+' ?", "", lines)
 
@@ -39,9 +43,10 @@ add_parens <- function(text, functions) {
   functions <- setdiff(functions, parens_param_names(content[which(tag == "param")]))
 
   is_blank <- grepl("^\\s*$", content)
+  # A fence is a run of at least three backticks or tildes at the start of a line
   fence <- rep(NA_character_, length(lines))
   is_fence <- grepl("^\\s*(```|~~~)", content)
-  fence[is_fence] <- sub("^\\s*(```|~~~).*$", "\\1", content[is_fence])
+  fence[is_fence] <- sub("^\\s*(`+|~+).*$", "\\1", content[is_fence])
 
   # Lines that belong to the paragraph that starts at the same index, or zero
   paragraph <- integer(length(lines))
@@ -55,7 +60,8 @@ add_parens <- function(text, functions) {
       open_fence <- NA_character_
       current <- i
     } else if (!is.na(open_fence)) {
-      if (identical(fence[[i]], open_fence)) {
+      # The closing fence uses the same character and is at least as long
+      if (!is.na(fence[[i]]) && startsWith(fence[[i]], open_fence)) {
         open_fence <- NA_character_
       }
       current <- 0L
@@ -78,8 +84,8 @@ add_parens <- function(text, functions) {
 
   for (start in setdiff(unique(paragraph), 0L)) {
     idx <- which(paragraph == start)
-    # Indented code block
-    if (is.na(tag[[start]]) && grepl("^ {4}|^ *\t", content[[start]])) {
+    # Indented code block or HTML block
+    if (is.na(tag[[start]]) && grepl("^ {4}|^ *\t|^\\s*<", content[[start]])) {
       next
     }
     new <- add_parens_paragraph(paste(lines[idx], collapse = "\n"), functions)
@@ -87,6 +93,48 @@ add_parens <- function(text, functions) {
   }
 
   paste(lines, collapse = "\n")
+}
+
+# Words directly before a code span that mark it as something other than a call:
+# a noun or participle that introduces the name of a class, a column, an argument, a default or another object.
+# An article, alone or with one more word as in "a base `data.frame`", is handled in `parens_before_rx`.
+parens_before_words <- c(
+  "instance of", "instances of", "subclass of", "subclasses of", "default", "defaults", "default to", "defaults to",
+  "class", "classes", "subclass", "subclasses", "type", "types",
+  "column", "columns", "variable", "variables", "object", "objects",
+  "argument", "arguments", "parameter", "parameters", "option", "options",
+  "field", "fields", "slot", "slots", "element", "elements", "component", "components",
+  "attribute", "attributes", "value", "values", "name", "names", "called", "named"
+)
+
+# Nouns directly after a code span that mark it as a class or another object.
+parens_after_words <- c(
+  "object", "objects", "class", "classes", "subclass", "subclasses", "instance", "instances",
+  "column", "columns", "variable", "variables",
+  "argument", "arguments", "parameter", "parameters", "option", "options",
+  "field", "fields", "slot", "slots", "element", "elements", "component", "components",
+  "attribute", "attributes", "value", "values",
+  "tibble", "tibbles", "data frame", "data frames", "data.frame", "data.frames",
+  "vector", "vectors", "list", "lists"
+)
+
+# A link, one of the words above, or an article with at most one more word
+parens_before_rx <- paste0(
+  "\\[$|(?i)(^|[^[:alnum:]._])(",
+  paste(gsub(" ", "\\s+", parens_before_words, fixed = TRUE), collapse = "|"),
+  "|an?(\\s+[[:alnum:]._-]+)?)\\s+$"
+)
+
+# A link, a call, an extraction, an assignment, a namespace or a suffix as in "`n`s", or one of the words above
+parens_after_rx <- paste0(
+  "^\\]|^\\s*\\(|^[$@[]|^\\s*<-|^::|^[[:alnum:]_]|(?i)^\\s+(",
+  paste(gsub(" ", "\\s+", gsub(".", "[.]", parens_after_words, fixed = TRUE), fixed = TRUE), collapse = "|"),
+  ")(?![[:alnum:]_]|[.][[:alnum:]])"
+)
+
+# Joins the lines of a paragraph, dropping the roxygen2 comment prefix
+parens_context <- function(text) {
+  gsub("\n\\s*#+' ?", " ", text)
 }
 
 parens_param_names <- function(content) {
@@ -122,13 +170,13 @@ add_parens_paragraph <- function(text, functions) {
 
     if (widths[[i]] == 1L) {
       code <- substr(text, starts[[i]] + 1L, starts[[j]] - 1L)
-      before <- substr(text, starts[[i]] - 1L, starts[[i]] - 1L)
-      after <- substr(text, starts[[j]] + 1L, starts[[j]] + 1L)
+      before <- parens_context(substr(text, 1L, starts[[i]] - 1L))
+      after <- parens_context(substr(text, starts[[j]] + 1L, nchar(text)))
       if (
         grepl(rx, code, perl = TRUE) &&
           code %in% functions &&
-          before != "[" &&
-          !(after %in% c("]", "("))
+          !grepl(parens_before_rx, before, perl = TRUE) &&
+          !grepl(parens_after_rx, after, perl = TRUE)
       ) {
         insert <- c(insert, starts[[j]])
       }
@@ -203,6 +251,7 @@ find_definitions <- function(text, path = NULL) {
 
   n <- length(exprs)
   out <- list(
+    parse_data = utils::getParseData(exprs),
     start = integer(n),
     end = integer(n),
     name = rep(NA_character_, n),
@@ -234,10 +283,31 @@ find_definitions <- function(text, path = NULL) {
   out
 }
 
-# The arguments of the function that follows or encloses the roxygen2 block
-# spanning the lines from `start` to `end`.
+# The arguments of the functions that the roxygen2 block spanning the lines from `start` to `end` may document:
+# the first function literal after the block in the next top-level expression,
+# and in each top-level expression that encloses the block, such as a function with inline blocks or a class definition.
+# The arguments of an enclosing function are included too.
 block_formals <- function(defs, start, end) {
+  pd <- defs$parse_data
+  if (is.null(pd)) {
+    return(character())
+  }
+
   after <- which(defs$start > end)[1]
   around <- which(defs$start <= start & defs$end >= end)
-  unlist(defs$formals[c(after[!is.na(after)], around)])
+  is_function <- pd$token == "FUNCTION" | pd$text == "\\"
+
+  parents <- integer()
+  for (k in c(after[!is.na(after)], around)) {
+    candidates <- which(is_function & pd$line1 > end & pd$line1 <= defs$end[[k]])
+    if (length(candidates) > 0) {
+      first <- candidates[order(pd$line1[candidates], pd$col1[candidates])[1]]
+      parents <- c(parents, pd$parent[[first]])
+    }
+  }
+
+  c(
+    pd$text[pd$token == "SYMBOL_FORMALS" & pd$parent %in% parents],
+    unlist(defs$formals[around])
+  )
 }

@@ -132,12 +132,12 @@ so that `` `my_function` `` becomes `` `my_function()` ``.
 Function names with parentheses are easier to tell apart from arguments and other objects,
 and [pkgdown](https://pkgdown.r-lib.org/) links them automatically.
 
-The rule is conservative.
 Only functions defined at the top level of the package's `R/` files with `name <- function(...)` are known.
 Arguments of the documented function, links such as `` [`my_function`] ``, code blocks, examples,
-and paragraphs that still contain Rd macros such as `\code{}` are left alone.
-Still, a name that is both a function of the package and something else, such as a column name, cannot be told apart:
-review the changes.
+and paragraphs that still contain Rd macros such as `\code{}` are left alone,
+as is code that the surrounding words mark as something else, as in "a `my_class` object" or "the column `n`".
+A name shared between a function of the package and a class, a column or another object can still be hit.
+Review the changes, and remove the unwanted ones.
 
 ### Manual conversion
 

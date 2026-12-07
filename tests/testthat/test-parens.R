@@ -327,3 +327,191 @@ test_that("roxygen2md() supports the parens scope", {
   writeLines("one <- function(", path)
   expect_error(run(), "a.R")
 })
+
+test_that("parens scope leaves spans alone that the words before mark as an object", {
+  functions <- "fun"
+
+  for (word in parens_before_words) {
+    text <- paste0("#' Returns ", word, " `fun` here.")
+    expect_equal(markdownify(!!text, "parens", functions = functions), !!text)
+  }
+
+  expect_unchanged <- function(text) {
+    expect_equal(markdownify(text, "parens", functions = functions), text)
+  }
+
+  expect_unchanged("A `fun`")
+  expect_unchanged("like a base `fun`.")
+  expect_unchanged("an S3-classed `fun`")
+  expect_unchanged("an instance  of `fun`")
+  expect_unchanged("#' it will default\n#' to `fun`.")
+  expect_unchanged("#' An `fun`")
+  expect_unchanged("is not a `fun`.")
+  expect_unchanged("with CLASS  `fun`")
+  expect_unchanged("an object of class `fun`")
+  expect_unchanged("a column called `fun`")
+  # Across lines
+  expect_unchanged("#' with class\n#'   `fun`")
+  expect_unchanged("  ##' a\n  ##' `fun`")
+
+  # Only whole words directly before the span count
+  expect_equal(
+    markdownify("data `fun`, subclassed `fun`, a.b `fun`, a_ `fun`, a, `fun`, a (`fun`), class of `fun`", "parens", functions = functions),
+    "data `fun()`, subclassed `fun()`, a.b `fun()`, a_ `fun()`, a, `fun()`, a (`fun()`), class of `fun()`"
+  )
+  expect_equal(
+    markdownify("a call to `fun`, an x, `fun`, the result of `fun`, to `fun`", "parens", functions = functions),
+    "a call to `fun()`, an x, `fun()`, the result of `fun()`, to `fun()`"
+  )
+  expect_equal(
+    markdownify("See the function `fun`, the `fun` function, or call `fun`.", "parens", functions = functions),
+    "See the function `fun()`, the `fun()` function, or call `fun()`."
+  )
+})
+
+test_that("parens scope leaves spans alone that the words after mark as an object", {
+  functions <- "fun"
+
+  for (word in parens_after_words) {
+    text <- paste0("#' The `fun` ", word, " is returned.")
+    expect_equal(markdownify(!!text, "parens", functions = functions), !!text)
+    text <- paste0("#' The `fun` ", word)
+    expect_equal(markdownify(!!text, "parens", functions = functions), !!text)
+  }
+
+  expect_unchanged <- function(text) {
+    expect_equal(markdownify(text, "parens", functions = functions), text)
+  }
+
+  expect_unchanged("the `fun` Object")
+  expect_unchanged("the `fun`  tibble.")
+  expect_unchanged("the `fun` data\n#' frame")
+  expect_unchanged("#' the `fun`\n#' class")
+
+  # Only whole words directly after the span count
+  expect_equal(
+    markdownify("`fun` objective, `fun` classy, `fun` list_of, `fun` value.x, `fun`, object, `fun` data, `fun` is a class", "parens", functions = functions),
+    "`fun()` objective, `fun()` classy, `fun()` list_of, `fun()` value.x, `fun()`, object, `fun()` data, `fun()` is a class"
+  )
+})
+
+test_that("parens scope leaves spans alone that are followed by code", {
+  functions <- "fun"
+
+  expect_unchanged <- function(text) {
+    expect_equal(markdownify(text, "parens", functions = functions), text)
+  }
+
+  expect_unchanged("`fun`$x")
+  expect_unchanged("`fun`[1]")
+  expect_unchanged("`fun`@slot")
+  expect_unchanged("`fun`<- 1")
+  expect_unchanged("`fun` <- 1")
+  expect_unchanged("`fun`::x")
+  expect_unchanged("adding `fun`s until")
+  expect_unchanged("`fun`2 and `fun`_x")
+  expect_unchanged("`fun` (see below)")
+  expect_unchanged("#' `fun`\n#' (see below)")
+
+  expect_equal(
+    markdownify("`fun`: x, `fun`< 1, `fun`-x, `fun`.", "parens", functions = functions),
+    "`fun()`: x, `fun()`< 1, `fun()`-x, `fun()`."
+  )
+})
+
+test_that("parens scope matches the length of fences and skips HTML blocks", {
+  functions <- "fun"
+
+  # A shorter fence does not close a longer one
+  expect_equal(
+    markdownify("#' ````\n#' ```\n#' `fun`\n#' ```\n#' `fun`\n#' ````\n#' `fun`", "parens", functions = functions),
+    "#' ````\n#' ```\n#' `fun`\n#' ```\n#' `fun`\n#' ````\n#' `fun()`"
+  )
+  # A longer fence closes a shorter one
+  expect_equal(
+    markdownify("#' ~~~\n#' `fun`\n#' ~~~~~\n#' `fun`", "parens", functions = functions),
+    "#' ~~~\n#' `fun`\n#' ~~~~~\n#' `fun()`"
+  )
+  expect_equal(
+    markdownify("#' `fun`\n#'\n#' <pre>\n#' `fun`\n#' </pre>\n#'\n#'  <!-- `fun` -->\n#'\n#' `fun`", "parens", functions = functions),
+    "#' `fun()`\n#'\n#' <pre>\n#' `fun`\n#' </pre>\n#'\n#'  <!-- `fun` -->\n#'\n#' `fun()`"
+  )
+})
+
+test_that("parens scope keeps missing values", {
+  expect_equal(
+    markdownify(c("`fun`", NA), "parens", functions = "fun"),
+    c("`fun()`", NA)
+  )
+  expect_equal(markdownify(NA_character_, "parens", functions = "fun"), NA_character_)
+})
+
+test_that("parens_transformer() excludes arguments of methods and wrapped functions", {
+  text <- c(
+    "Cls <- R6::R6Class(",
+    "  \"Cls\",",
+    "  public = list(",
+    "    #' @description",
+    "    #' Uses `one`, `two` and `three`",
+    "    #' @param two Not `two`",
+    "    first = function(one, two) NULL,",
+    "",
+    "    #' @description",
+    "    #' Uses `one`, `two` and `three`",
+    "    second = \\(three) NULL",
+    "  )",
+    ")",
+    "",
+    "#' Uses `one`, `two` and `three`",
+    "wrapped <- wrap(function(two, default = function(one) NULL) NULL)",
+    "",
+    "#' Uses `one`, `two` and `three`",
+    "one <- function() {",
+    "  function(two) NULL",
+    "}",
+    "two <- function() NULL",
+    "three <- function() NULL"
+  )
+  path <- tempfile("parens", fileext = ".R")
+  writeLines(text, path)
+  on.exit(unlink(path), add = TRUE)
+
+  new_text <- parens_transformer(path, package = "pkg")(text)
+
+  expect_equal(
+    new_text[c(5, 6, 10, 15, 18)],
+    c(
+      "    #' Uses `one`, `two` and `three()`",
+      "    #' @param two Not `two`",
+      "    #' Uses `one()`, `two()` and `three`",
+      "#' Uses `one()`, `two` and `three()`",
+      "#' Uses `one()`, `two()` and `three()`"
+    )
+  )
+  expect_equal(new_text[-c(5, 10, 15, 18)], text[-c(5, 10, 15, 18)])
+})
+
+test_that("roxygen2md() only hints at a stricter scope where one exists", {
+  run <- function(scope) {
+    dir <- tempfile("parens")
+    dir.create(file.path(dir, "R"), recursive = TRUE)
+    on.exit(unlink(dir, recursive = TRUE), add = TRUE)
+    writeLines(
+      c("Package: pkg", "Version: 0.0.1", "Encoding: UTF-8", "Roxygen: list(markdown = FALSE)"),
+      file.path(dir, "DESCRIPTION")
+    )
+    writeLines("one <- function() NULL", file.path(dir, "R", "a.R"))
+
+    paste(
+      capture.output(
+        usethis::with_project(dir, roxygen2md_local(scope), quiet = FALSE),
+        type = "message"
+      ),
+      collapse = "\n"
+    )
+  }
+
+  expect_match(run("indent"), "stricter")
+  expect_no_match(run("parens"), "stricter")
+  expect_match(run("parens"), "Review the changes carefully")
+})

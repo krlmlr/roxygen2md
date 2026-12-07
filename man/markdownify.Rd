@@ -17,9 +17,8 @@ markdownify(
 \code{"simple"} runs only transformations that shouldn't substantially change the resulting \code{.Rd} files,
 \code{"full"} runs all transformations.
 In larger packages, run \code{"none"}, double-check and track the changes, and then run \code{"simple"} and then \code{"full"}.
-\code{"unlink"}, \code{"indent"} and \code{"parens"} are helpers that each run a single transformation,
-see \code{\link[=markdownify]{markdownify()}} for details.
-\code{"parens"} appends \verb{()} to Markdown code spans that name a function defined in the package.}
+\code{"unlink"}, \code{"indent"} and \code{"parens"} are helpers that each run a single transformation.
+\code{"parens"} appends \verb{()} to Markdown code spans that name a known function.}
 
 \item{functions}{A character vector of function names, required with \code{scope = "parens"} and ignored otherwise.
 Qualified names of the form \code{pkg::name} are matched literally.}
@@ -63,6 +62,8 @@ With \code{scope = "parens"}, \emph{only} the following is done:
 so that \code{`fun`} becomes \code{`fun()`}.
 The known functions are those passed in the \code{functions} argument,
 \code{\link[=roxygen2md]{roxygen2md()}} passes the functions defined in the package.
+The same name can also stand for a class, a column or another object, which cannot be told apart in general:
+review the result.
 A code span is left alone if
 \itemize{
 \item it contains anything but a single name or \code{pkg::name}, including a name that already carries parentheses,
@@ -70,7 +71,13 @@ A code span is left alone if
 \item its name is documented with \verb{@param} in the same element of \code{text},
 \item it uses more than one backtick as delimiter,
 \item it is the text of a link such as \verb{[`fun`]} or \verb{[`fun`][topic]},
-or is directly followed by an opening parenthesis,
+\item it is directly followed by \code{(}, \code{$}, \code{[}, \code{@}, \verb{<-}, \code{::}, a letter or a digit,
+\item it follows "a" or "an", directly or after one more word,
+\item the words before it say what the name stands for,
+such as "class", "column", "object", "variable", "argument", "called", "named", "instance of" or "defaults to",
+\item the word after it says what the name stands for,
+such as "object", "class", "column", "tibble", "data frame" or "vector",
+\item it lives in a paragraph that starts with \code{<}, such as an HTML block,
 \item it lives in a fenced or indented code block,
 \item it lives in a paragraph that contains a backslash-escaped backtick or an Rd macro with arguments
 such as \verb{\\\code{}} or \verb{\\\link{}},

@@ -5,13 +5,15 @@
 #' Also attempts to enable Markdown support in `roxygen2` by adding a field to `DESCRIPTION`.
 #' Carefully examine the results after running this function!
 #'
+#' With `scope = "parens"`, the known functions are those defined in the package.
+#' For this, every file in `R/` must parse, otherwise the function aborts before writing any R file.
+#'
 #' @param scope The scope of transformations:
 #'   `"simple"` runs only transformations that shouldn't substantially change the resulting `.Rd` files,
 #'   `"full"` runs all transformations.
 #'   In larger packages, run `"none"`, double-check and track the changes, and then run `"simple"` and then `"full"`.
-#'   `"unlink"`, `"indent"` and `"parens"` are helpers that each run a single transformation,
-#'   see [markdownify()] for details.
-#'   `"parens"` appends `()` to Markdown code spans that name a function defined in the package.
+#'   `"unlink"`, `"indent"` and `"parens"` are helpers that each run a single transformation.
+#'   `"parens"` appends `()` to Markdown code spans that name a known function.
 #'
 #' @return List of changed files, invisibly
 #'

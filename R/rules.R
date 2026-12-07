@@ -105,6 +105,8 @@ markdownify <- function(text, scope = c("full", "simple", "unlink", "indent", "p
   #' so that `` `fun` `` becomes `` `fun()` ``.
   #' The known functions are those passed in the `functions` argument,
   #' [roxygen2md()] passes the functions defined in the package.
+  #' The same name can also stand for a class, a column or another object, which cannot be told apart in general:
+  #' review the result.
   #' A code span is left alone if
   #'
   #' - it contains anything but a single name or `pkg::name`, including a name that already carries parentheses,
@@ -112,7 +114,13 @@ markdownify <- function(text, scope = c("full", "simple", "unlink", "indent", "p
   #' - its name is documented with `@param` in the same element of `text`,
   #' - it uses more than one backtick as delimiter,
   #' - it is the text of a link such as `` [`fun`] `` or `` [`fun`][topic] ``,
-  #'   or is directly followed by an opening parenthesis,
+  #' - it is directly followed by `(`, `$`, `[`, `@`, `<-`, `::`, a letter or a digit,
+  #' - it follows "a" or "an", directly or after one more word,
+  #' - the words before it say what the name stands for,
+  #'   such as "class", "column", "object", "variable", "argument", "called", "named", "instance of" or "defaults to",
+  #' - the word after it says what the name stands for,
+  #'   such as "object", "class", "column", "tibble", "data frame" or "vector",
+  #' - it lives in a paragraph that starts with `<`, such as an HTML block,
   #' - it lives in a fenced or indented code block,
   #' - it lives in a paragraph that contains a backslash-escaped backtick or an Rd macro with arguments
   #'   such as `\\code{}` or `\\link{}`,
