@@ -40,14 +40,14 @@ roxygen2md aims to:
   and when the field exists without Markdown enabled, you are told what to change.
 - Let you convert in stages through the `scope` argument,
   which helps isolate mostly automated changes from changes that require review.
-- Point at what is left: `find_rd()` lists the roxygen2 comment lines in your R files that still contain Rd-like markup,
+- Point at what is left: [`find_rd()`](https://roxygen2md.r-lib.org/reference/find_rd.html) lists the roxygen2 comment lines in your R files that still contain Rd-like markup,
   whether or not the conversion covers that markup, and its result shows in a markers pane when printed in RStudio.
   Not every line it lists needs converting.
 
 It does not try to:
 
 - Run unattended:
-  `roxygen2md()` and `find_rd()` are designed for interactive use, the substitutions are not completely safe,
+  [`roxygen2md()`](https://roxygen2md.r-lib.org/reference/roxygen2md.html) and [`find_rd()`](https://roxygen2md.r-lib.org/reference/find_rd.html) are designed for interactive use, the substitutions are not completely safe,
   and you should carefully examine the results.
 - Find a Markdown translation for every nested construct:
   `scope = "unlink"` is an optional helper that strips the `\link{}` wrapper from every link without options, keeping its text, and leaves `\link[pkg]{}` alone,
