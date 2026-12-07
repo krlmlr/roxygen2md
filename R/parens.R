@@ -25,7 +25,7 @@ check_functions <- function(functions, call = caller_env()) {
 # Everything that is not clearly prose is left alone.
 add_parens <- function(text, functions) {
   if (is.na(text)) {
-    return(text)
+    return(NA_character_)
   }
 
   lines <- strsplit(paste0(text, "\n"), "\n", fixed = TRUE)[[1]]
@@ -108,33 +108,47 @@ parens_before_words <- c(
 )
 
 # Nouns directly after a code span that mark it as a class or another object.
+# "list" is left out, because it also reads as a verb, as in "`fun` lists the files".
+# For the same reason, the plural forms only count at the end of a clause, as in "in `cls` objects." but not "`fun` values speed".
 parens_after_words <- c(
-  "object", "objects", "class", "classes", "subclass", "subclasses", "instance", "instances",
-  "column", "columns", "variable", "variables",
-  "argument", "arguments", "parameter", "parameters", "option", "options",
-  "field", "fields", "slot", "slots", "element", "elements", "component", "components",
-  "attribute", "attributes", "value", "values",
-  "tibble", "tibbles", "data frame", "data frames", "data.frame", "data.frames",
-  "vector", "vectors", "list", "lists"
+  "object", "class", "subclass", "instance", "column", "variable",
+  "argument", "parameter", "option", "field", "slot", "element", "component", "attribute", "value",
+  "tibble", "data frame", "data.frame", "vector"
 )
 
-# A link, one of the words above, or an article with at most one more word
+parens_after_plurals <- c(
+  "objects", "classes", "subclasses", "instances", "columns", "variables",
+  "arguments", "parameters", "options", "fields", "slots", "elements", "components", "attributes", "values",
+  "tibbles", "data frames", "data.frames", "vectors"
+)
+
+# A link, one of the words above, or an article with at most one more word.
+# That word does not end a sentence and is not a list marker.
 parens_before_rx <- paste0(
   "\\[$|(?i)(^|[^[:alnum:]._])(",
   paste(gsub(" ", "\\s+", parens_before_words, fixed = TRUE), collapse = "|"),
-  "|an?(\\s+[[:alnum:]._-]+)?)\\s+$"
+  "|an?(\\s+[[:alnum:]_][[:alnum:]_-]*([.][[:alnum:]_]+)*)?)\\s+$"
 )
 
 # A link, a call, an extraction, an assignment, a namespace or a suffix as in "`n`s", or one of the words above
 parens_after_rx <- paste0(
-  "^\\]|^\\s*\\(|^[$@[]|^\\s*<-|^::|^[[:alnum:]_]|(?i)^\\s+(",
+  "^\\]|^[(]|^[$@[]|^\\s*<-(?!>)|^::|^[[:alnum:]_]|(?i)^\\s+(",
   paste(gsub(" ", "\\s+", gsub(".", "[.]", parens_after_words, fixed = TRUE), fixed = TRUE), collapse = "|"),
-  ")(?![[:alnum:]_]|[.][[:alnum:]])"
+  ")(?![[:alnum:]_]|[.][[:alnum:]])|(?i)^\\s+(",
+  paste(gsub(" ", "\\s+", gsub(".", "[.]", parens_after_plurals, fixed = TRUE), fixed = TRUE), collapse = "|"),
+  ")\\s*([,;:!?)]|[.](?![[:alnum:]])|$)"
 )
 
 # Joins the lines of a paragraph, dropping the roxygen2 comment prefix
 parens_context <- function(text) {
   gsub("\n\\s*#+' ?", " ", text)
+}
+
+# The prose before a code span, without a leading tag and the name it documents
+parens_before <- function(text) {
+  text <- sub("^\\s*(#+' ?)?\\s*@(param|field|slot|describeIn)\\s+\\S+", "", text)
+  text <- sub("^\\s*(#+' ?)?\\s*@[[:alnum:]]+", "", text)
+  parens_context(text)
 }
 
 parens_param_names <- function(content) {
@@ -170,7 +184,7 @@ add_parens_paragraph <- function(text, functions) {
 
     if (widths[[i]] == 1L) {
       code <- substr(text, starts[[i]] + 1L, starts[[j]] - 1L)
-      before <- parens_context(substr(text, 1L, starts[[i]] - 1L))
+      before <- parens_before(substr(text, 1L, starts[[i]] - 1L))
       after <- parens_context(substr(text, starts[[j]] + 1L, nchar(text)))
       if (
         grepl(rx, code, perl = TRUE) &&

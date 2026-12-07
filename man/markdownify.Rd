@@ -77,6 +77,7 @@ A code span is left alone if
 such as "class", "column", "object", "variable", "argument", "called", "named", "instance of" or "defaults to",
 \item the word after it says what the name stands for,
 such as "object", "class", "column", "tibble", "data frame" or "vector",
+or their plural at the end of a clause,
 \item it lives in a paragraph that starts with \code{<}, such as an HTML block,
 \item it lives in a fenced or indented code block,
 \item it lives in a paragraph that contains a backslash-escaped backtick or an Rd macro with arguments

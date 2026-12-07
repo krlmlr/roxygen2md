@@ -120,6 +120,7 @@ markdownify <- function(text, scope = c("full", "simple", "unlink", "indent", "p
   #'   such as "class", "column", "object", "variable", "argument", "called", "named", "instance of" or "defaults to",
   #' - the word after it says what the name stands for,
   #'   such as "object", "class", "column", "tibble", "data frame" or "vector",
+  #'   or their plural at the end of a clause,
   #' - it lives in a paragraph that starts with `<`, such as an HTML block,
   #' - it lives in a fenced or indented code block,
   #' - it lives in a paragraph that contains a backslash-escaped backtick or an Rd macro with arguments

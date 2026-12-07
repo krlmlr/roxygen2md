@@ -384,6 +384,24 @@ test_that("parens scope leaves spans alone that the words after mark as an objec
   }
 
   expect_unchanged("the `fun` Object")
+
+  for (word in parens_after_plurals) {
+    text <- paste0("#' The `fun` ", word)
+    expect_equal(markdownify(!!text, "parens", functions = functions), !!text)
+    text <- paste0("#' For `fun` ", word, ", see below.")
+    expect_equal(markdownify(!!text, "parens", functions = functions), !!text)
+    text <- paste0("#' (in `fun` ", word, ").")
+    expect_equal(markdownify(!!text, "parens", functions = functions), !!text)
+    text <- paste0("#' `fun` ", word, " the files")
+    expect_equal(markdownify(!!text, "parens", functions = functions), !!sub("fun", "fun()", text))
+  }
+  expect_unchanged("in `fun` objects.\n#' More")
+
+  # Plural forms also read as verbs
+  expect_equal(
+    markdownify("`fun` lists the files, `fun` values speed, `fun` objects to this, `fun` list", "parens", functions = functions),
+    "`fun()` lists the files, `fun()` values speed, `fun()` objects to this, `fun()` list"
+  )
   expect_unchanged("the `fun`  tibble.")
   expect_unchanged("the `fun` data\n#' frame")
   expect_unchanged("#' the `fun`\n#' class")
@@ -410,8 +428,13 @@ test_that("parens scope leaves spans alone that are followed by code", {
   expect_unchanged("`fun`::x")
   expect_unchanged("adding `fun`s until")
   expect_unchanged("`fun`2 and `fun`_x")
-  expect_unchanged("`fun` (see below)")
-  expect_unchanged("#' `fun`\n#' (see below)")
+  expect_unchanged("`fun`(x)")
+
+  # Not code
+  expect_equal(
+    markdownify("`fun` (and `fun`), `fun` <-> x, `fun`<->x\n#' (see below)", "parens", functions = functions),
+    "`fun()` (and `fun()`), `fun()` <-> x, `fun()`<->x\n#' (see below)"
+  )
 
   expect_equal(
     markdownify("`fun`: x, `fun`< 1, `fun`-x, `fun`.", "parens", functions = functions),
@@ -514,4 +537,37 @@ test_that("roxygen2md() only hints at a stricter scope where one exists", {
   expect_match(run("indent"), "stricter")
   expect_no_match(run("parens"), "stricter")
   expect_match(run("parens"), "Review the changes carefully")
+})
+
+test_that("parens scope does not carry an article across sentences, list items or tags", {
+  functions <- "fun"
+
+  expect_equal(
+    markdownify("Returns a value. `fun` is called, an x.y `fun`, a v1.2 `fun`", "parens", functions = functions),
+    "Returns a value. `fun()` is called, an x.y `fun`, a v1.2 `fun`"
+  )
+  expect_equal(
+    markdownify("#' - a\n#' - `fun` does\n#' * an\n#' * `fun` does\n#' 1. a\n#' 2. `fun` does", "parens", functions = functions),
+    "#' - a\n#' - `fun()` does\n#' * an\n#' * `fun()` does\n#' 1. a\n#' 2. `fun()` does"
+  )
+  expect_equal(
+    markdownify(
+      c("#' @param a `fun` is called", "#' @param name `fun` is called", "  #' @field class `fun` is called", "@slot an `fun`", "#' @describeIn a `fun`"),
+      "parens",
+      functions = functions
+    ),
+    c("#' @param a `fun()` is called", "#' @param name `fun()` is called", "  #' @field class `fun()` is called", "@slot an `fun()`", "#' @describeIn a `fun()`")
+  )
+  # The prose after the tag still counts
+  text <- c("#' @param x a `fun`", "#' @return a `fun`", "#' @return An object of class `fun`", "#' @param x\n#'   a `fun`")
+  expect_equal(markdownify(text, "parens", functions = functions), text)
+  expect_equal(
+    markdownify(c("#' @return `fun`", "#' @details class\n#' @return `fun`"), "parens", functions = functions),
+    c("#' @return `fun()`", "#' @details class\n#' @return `fun()`")
+  )
+})
+
+test_that("parens scope treats a logical missing value like the other scopes", {
+  expect_equal(markdownify(NA, "parens", functions = "fun"), markdownify(NA, "simple"))
+  expect_equal(markdownify(NA, "parens", functions = "fun"), NA_character_)
 })
