@@ -9,6 +9,9 @@
 #'   `"simple"` runs only transformations that shouldn't substantially change the resulting `.Rd` files,
 #'   `"full"` runs all transformations.
 #'   In larger packages, run `"none"`, double-check and track the changes, and then run `"simple"` and then `"full"`.
+#'   `"unlink"`, `"indent"` and `"parens"` are helpers that each run a single transformation,
+#'   see [markdownify()] for details.
+#'   `"parens"` appends `()` to Markdown code spans that name a function defined in the package.
 #'
 #' @return List of changed files, invisibly
 #'
@@ -41,8 +44,13 @@
 #'
 #'   # 4. Convert everything, including links
 #'   roxygen2md("full")
+#'
+#'   menu("Please examine/commit the changes and press 1 <enter> to continue.")
+#'
+#'   # 5. (Optionally) Append parentheses to the names of the package's functions
+#'   roxygen2md("parens")
 #' }
-roxygen2md <- function(scope = c("full", "simple", "unlink", "indent", "none")) {
+roxygen2md <- function(scope = c("full", "simple", "unlink", "indent", "parens", "none")) {
   scope <- match.arg(scope)
   with_project(code = roxygen2md_local(scope))
 }

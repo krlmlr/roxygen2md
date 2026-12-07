@@ -4,13 +4,16 @@
 \alias{roxygen2md}
 \title{Convert from Rd to Markdown in roxygen2 comments}
 \usage{
-roxygen2md(scope = c("full", "simple", "unlink", "indent", "none"))
+roxygen2md(scope = c("full", "simple", "unlink", "indent", "parens", "none"))
 }
 \arguments{
 \item{scope}{The scope of transformations:
 \code{"simple"} runs only transformations that shouldn't substantially change the resulting \code{.Rd} files,
 \code{"full"} runs all transformations.
-In larger packages, run \code{"none"}, double-check and track the changes, and then run \code{"simple"} and then \code{"full"}.}
+In larger packages, run \code{"none"}, double-check and track the changes, and then run \code{"simple"} and then \code{"full"}.
+\code{"unlink"}, \code{"indent"} and \code{"parens"} are helpers that each run a single transformation,
+see \code{\link[=markdownify]{markdownify()}} for details.
+\code{"parens"} appends \verb{()} to Markdown code spans that name a function defined in the package.}
 }
 \value{
 List of changed files, invisibly
@@ -49,5 +52,10 @@ if (interactive()) {
 
   # 4. Convert everything, including links
   roxygen2md("full")
+
+  menu("Please examine/commit the changes and press 1 <enter> to continue.")
+
+  # 5. (Optionally) Append parentheses to the names of the package's functions
+  roxygen2md("parens")
 }
 }

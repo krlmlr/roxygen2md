@@ -11,6 +11,10 @@ transform_files <- function(files, scope) {
     new_text
   }
 
+  if (scope == "parens") {
+    transformer <- parens_transformer(files)
+  }
+
   changed <- transform_lines(files, transformer)
 
   if (is_roxygen_field_markdown()) {

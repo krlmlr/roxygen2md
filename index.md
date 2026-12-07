@@ -69,6 +69,7 @@ using `roxygen2md(scope = "none")`, `"simple"` and `"full"` in sequence:
 - `"simple"` only converts elements like `\code{}` and `\emph{}`
 - `"full"` runs all conversions
 - `"unlink"` splits complicated `\code{}` tags with embedded `\link{}`
+- `"parens"` appends `()` to code that names a function of the package
 
 This helps isolating mostly automated changes from changes that require review.
 After this `find_rd()` shows remaining Rd format artifacts that were not handled by the conversion.
@@ -107,6 +108,21 @@ Running `roxygen2md()` after `scope = "simple"` (and running `devtools::document
 This is the trickiest part of the entire conversion.
 Due to the staged approach, the changeset is reduced to a minimum.
 Review carefully, luckily `R CMD check` catches bad links introduced in this stage.
+
+### Adding parentheses
+
+Optionally, run `roxygen2md(scope = "parens")` after the conversion (and running `devtools::document()`).
+This appends `()` to Markdown code that consists of nothing but the name of a function defined in the package,
+so that `` `my_function` `` becomes `` `my_function()` ``.
+Function names with parentheses are easier to tell apart from arguments and other objects,
+and [pkgdown](https://pkgdown.r-lib.org/) links them automatically.
+
+The rule is conservative.
+Only functions defined at the top level of the package's `R/` files with `name <- function(...)` are known.
+Arguments of the documented function, links such as `` [`my_function`] ``, code blocks, examples,
+and paragraphs that still contain Rd macros such as `\code{}` are left alone.
+Still, a name that is both a function of the package and something else, such as a column name, cannot be told apart:
+review the changes.
 
 ### Manual conversion
 
