@@ -396,6 +396,23 @@ test_that("parens scope leaves spans alone that the words after mark as an objec
     expect_equal(markdownify(!!text, "parens", functions = functions), !!sub("fun", "fun()", text))
   }
   expect_unchanged("in `fun` objects.\n#' More")
+  expect_unchanged("in `fun` objects are returned")
+  expect_unchanged("`fun` objects and more")
+  expect_unchanged("`fun` objects (see below)")
+  expect_unchanged("`fun` objects -- which")
+  expect_unchanged("`fun` objects \u2014 which")
+  expect_unchanged("`fun` objects \"x\" or `fun` columns 'x'")
+  expect_unchanged("#' `fun` objects\n#' and more")
+  expect_unchanged("`fun` columns of `y`")
+
+  for (word in parens_after_connectors) {
+    text <- paste0("#' `fun` objects ", word, " here")
+    expect_equal(markdownify(!!text, "parens", functions = functions), !!text)
+  }
+  expect_equal(
+    markdownify("`fun` objects android, `fun` values isolation, `fun` fields by.x", "parens", functions = functions),
+    "`fun()` objects android, `fun()` values isolation, `fun()` fields by.x"
+  )
 
   # Plural forms also read as verbs
   expect_equal(
@@ -557,6 +574,13 @@ test_that("parens scope does not carry an article across sentences, list items o
       functions = functions
     ),
     c("#' @param a `fun()` is called", "#' @param name `fun()` is called", "  #' @field class `fun()` is called", "@slot an `fun()`", "#' @describeIn a `fun()`")
+  )
+  # A name on the next line is not recognized
+  text <- "#' @param\n#'   a `fun` does"
+  expect_equal(markdownify(text, "parens", functions = functions), text)
+  expect_equal(
+    markdownify("#' @param\n#'   x `fun` does", "parens", functions = functions),
+    "#' @param\n#'   x `fun()` does"
   )
   # The prose after the tag still counts
   text <- c("#' @param x a `fun`", "#' @return a `fun`", "#' @return An object of class `fun`", "#' @param x\n#'   a `fun`")

@@ -109,17 +109,25 @@ parens_before_words <- c(
 
 # Nouns directly after a code span that mark it as a class or another object.
 # "list" is left out, because it also reads as a verb, as in "`fun` lists the files".
-# For the same reason, the plural forms only count at the end of a clause, as in "in `cls` objects." but not "`fun` values speed".
+# The plural forms are in `parens_after_plurals`.
 parens_after_words <- c(
   "object", "class", "subclass", "instance", "column", "variable",
   "argument", "parameter", "option", "field", "slot", "element", "component", "attribute", "value",
   "tibble", "data frame", "data.frame", "vector"
 )
 
+# Plural nouns directly after a code span mark it as a class or another object, too.
+# They also read as verbs, as in "`fun` values speed", so they only count where a verb is unlikely:
+# before punctuation, a parenthesis, a quote, a dash, the end of the paragraph, or one of the connectors below.
 parens_after_plurals <- c(
   "objects", "classes", "subclasses", "instances", "columns", "variables",
   "arguments", "parameters", "options", "fields", "slots", "elements", "components", "attributes", "values",
   "tibbles", "data frames", "data.frames", "vectors"
+)
+
+parens_after_connectors <- c(
+  "are", "were", "is", "be", "can", "will", "should", "must", "may", "have",
+  "and", "or", "of", "in", "with", "from", "that", "which", "as", "for", "by"
 )
 
 # A link, one of the words above, or an article with at most one more word.
@@ -136,7 +144,9 @@ parens_after_rx <- paste0(
   paste(gsub(" ", "\\s+", gsub(".", "[.]", parens_after_words, fixed = TRUE), fixed = TRUE), collapse = "|"),
   ")(?![[:alnum:]_]|[.][[:alnum:]])|(?i)^\\s+(",
   paste(gsub(" ", "\\s+", gsub(".", "[.]", parens_after_plurals, fixed = TRUE), fixed = TRUE), collapse = "|"),
-  ")\\s*([,;:!?)]|[.](?![[:alnum:]])|$)"
+  ")(\\s*([(,;:!?)\"'\u2013\u2014-]|[.](?![[:alnum:]])|$)|\\s+(",
+  paste(parens_after_connectors, collapse = "|"),
+  ")(?![[:alnum:]_.]))"
 )
 
 # Joins the lines of a paragraph, dropping the roxygen2 comment prefix
@@ -146,7 +156,7 @@ parens_context <- function(text) {
 
 # The prose before a code span, without a leading tag and the name it documents
 parens_before <- function(text) {
-  text <- sub("^\\s*(#+' ?)?\\s*@(param|field|slot|describeIn)\\s+\\S+", "", text)
+  text <- sub("^\\s*(#+' ?)?\\s*@(param|field|slot|describeIn)[ \t]+\\S+", "", text)
   text <- sub("^\\s*(#+' ?)?\\s*@[[:alnum:]]+", "", text)
   parens_context(text)
 }
