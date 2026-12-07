@@ -245,10 +245,126 @@ test_that("convert_lists() leaves unusual input unchanged", {
 
 test_that("convert_lists() converts the lists it understands next to those it does not", {
   expect_equal(
-    convert_lists("\\itemize{\\item{a}{b}}\n\\itemize{\\item c}\n\\enumerate{\\item d"),
-    "\\itemize{\\item{a}{b}}\n* c\n\n\\enumerate{\\item d"
+    convert_lists("\\itemize{\\item{a}{b}}\n\\itemize{\\item c}\n\\describe{\\item{d}{e}}"),
+    "\\itemize{\\item{a}{b}}\n* c\n\n\\describe{\\item{d}{e}}"
   )
-  expect_equal(convert_lists("} \\itemize{\\item \\{ a}"), "}\n* \\{ a")
+  expect_equal(convert_lists("\\} \\itemize{\\item \\{ a}"), "\\}\n* \\{ a")
+})
+
+test_that("convert_lists() leaves text with unbalanced braces unchanged", {
+  input <- c(
+    # The first closing brace ends the list
+    "\\itemize{\n  \\item a }\n  \\item b\n}",
+    "#' \\itemize{\n#'   \\item a }\n#'   \\item b\n#' }",
+    "} \\itemize{\\item a}",
+    "\\itemize{\\item a}\n\\enumerate{\\item b",
+    "\\itemize{\\item a}\n{"
+  )
+
+  expect_equal(convert_lists(input), input)
+  expect_equal(markdownify(input), input)
+
+  # Only the block of roxygen comments with the stray brace is affected
+  expect_equal(
+    transform_roxy_lines(c("#' \\itemize{\\item a}", "#' }", "f <- 1", "#' \\itemize{\\item b}"), "full"),
+    c("#' \\itemize{\\item a}", "#' }", "f <- 1", "#' * b")
+  )
+})
+
+test_that("convert_lists() leaves lists with verbatim text over several lines unchanged", {
+  input <- c(
+    "\\itemize{\n  \\item a\n    \\preformatted{\n  b\n      c\n    }\n}",
+    "\\itemize{\n  \\item a\n  \\itemize{\n    \\item \\verb{b\n  c}\n  }\n}",
+    "\\enumerate{\n  \\item{\\deqn{a\n  b}}\n}",
+    "\\itemize{\n  \\item \\dontrun{\n  a\n  }\n}"
+  )
+
+  expect_equal(convert_lists(input), input)
+  expect_equal(markdownify(input), input)
+
+  expect_equal(
+    convert_lists("\\itemize{\n  \\item \\preformatted{a  b} and \\verb{c}\n    d\n}"),
+    "* \\preformatted{a  b} and \\verb{c}\n  d"
+  )
+})
+
+test_that("convert_lists() leaves lists unchanged if the text of an item would be Markdown markup", {
+  starts <- c("# a", "###### a", "> a", "- a", "* a", "+ a", "1. a", "12) a", "---", "* * *", "___", "===", "```", "~~~ r")
+  input <- c(
+    paste0("\\itemize{\n  \\item ", starts, "\n}"),
+    paste0("\\itemize{\n  \\item{", starts, "}\n}"),
+    paste0("\\enumerate{\n  \\item a\n    ", starts, "\n}"),
+    paste0("\\itemize{\n  \\item a\n  \\itemize{\n    \\item b\n      ", starts, "\n  }\n}"),
+    paste0("#' @details\n#' \\itemize{\n#'   \\item a\n#' } ", starts),
+    # Indented code after a blank line
+    "\\itemize{\n  \\item a\n\n        b\n    c\n}"
+  )
+
+  expect_equal(convert_lists(input), input)
+  expect_equal(markdownify(input), input)
+
+  # The same characters elsewhere are text
+  expect_equal(
+    convert_lists("\\itemize{\n  \\item #a -b 1.5 *c* >=\n    a - b # c\n    #d\n    -e\n    2.5\n    == f\n}"),
+    "* #a -b 1.5 *c* >=\n  a - b # c\n  #d\n  -e\n  2.5\n  == f"
+  )
+})
+
+test_that("convert_lists() leaves lists next to Markdown lists unchanged", {
+  input <- c(
+    "\\itemize{\n  \\item a\n}\n* b",
+    "\\itemize{\n  \\item a\n}\n\n- b",
+    "\\enumerate{\n  \\item a\n}\n2. b",
+    "- a\n\\itemize{\n  \\item b\n}",
+    "1. a\n\n\\enumerate{\n  \\item b\n}",
+    "#' @details\n#' * a\n#' \\itemize{\n#'   \\item b\n#' }"
+  )
+
+  expect_equal(convert_lists(input), input)
+  expect_equal(markdownify(input), input)
+})
+
+test_that("convert_lists() leaves code unchanged", {
+  input <- c(
+    "#' Title\n#'\n#' @examples\n#' cat('\\itemize{\\item a}')\n#' \\itemize{\n#'   \\item b\n#' }",
+    "#' Title\n#'\n#' @examplesIf interactive()\n#' cat('\\itemize{\\item a}')",
+    "#' @details\n#' ```\n#' \\itemize{\\item a}\n#' ```",
+    "#' @details\n#' ~~~r\n#' \\itemize{\n#'   \\item a\n#' }\n#' ~~~\n#' Text",
+    "```\n\\itemize{\\item a}",
+    "Use `\\itemize{\\item a}` or ``\\enumerate{\\item `b`}`` for lists"
+  )
+
+  expect_equal(convert_lists(input), input)
+  expect_equal(markdownify(input), input)
+})
+
+test_that("convert_lists() ignores the braces in code", {
+  expect_equal(
+    convert_lists("#' @return\n#' \\itemize{\n#'   \\item `{` and `\\itemize{`\n#' }\n#' @examples\n#' if (a) {\n#' @export"),
+    "#' @return\n#' * `{` and `\\itemize{`\n#' @examples\n#' if (a) {\n#' @export"
+  )
+  expect_equal(
+    convert_lists("```\n}\n```\n\\itemize{\n  \\item a\n}"),
+    "```\n}\n```\n* a"
+  )
+  expect_equal(
+    convert_lists("#' @examples\n#' cat('\\itemize{')\n#' @details\n#' \\itemize{\\item a}"),
+    "#' @examples\n#' cat('\\itemize{')\n#' @details\n#' * a"
+  )
+})
+
+test_that("convert_lists() keeps Windows line endings", {
+  expect_equal(
+    convert_lists("Text:\r\n\\itemize{\r\n  \\item a\r\n  \\item{b}\r\n}\r\nMore\r\n"),
+    "Text:\r\n* a\r\n* b\r\n\r\nMore\r\n"
+  )
+  expect_equal(
+    markdownify("#' @details\r\n#' \\enumerate{\r\n#'   \\item \\code{a}\r\n#'     b\r\n#' }"),
+    "#' @details\r\n#' 1. `a`\r\n#'    b"
+  )
+
+  unchanged <- "\\itemize{\r\n  \\item{a}{b}\r\n}\nc"
+  expect_equal(convert_lists(unchanged), unchanged)
 })
 
 test_that("convert_lists() is vectorized and keeps text without lists", {
@@ -338,4 +454,23 @@ test_that("transform_roxy_lines() keeps files without lists", {
   )
   expect_equal(transform_roxy_lines(input, "none"), input)
   expect_equal(transform_roxy_lines(c("f <- 1", ""), "full"), c("f <- 1", ""))
+})
+
+test_that("transform_roxy_lines() converts blocks without lists together, as before", {
+  # The markup that spans the first and the third block is converted as in a file without lists
+  input <- c(
+    "#' \\emph{a",
+    "f <- 1",
+    "#' \\itemize{\\item \\code{b}}",
+    "g <- 1",
+    "#' c}",
+    "h <- 1",
+    "#' @examples",
+    "#' \\itemize{\\item d}"
+  )
+
+  expect_equal(
+    transform_roxy_lines(input, "full"),
+    c("#' *a", "f <- 1", "#' * `b`", "g <- 1", "#' c*", "h <- 1", "#' @examples", "#' \\itemize{\\item d}")
+  )
 })
