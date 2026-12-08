@@ -26,6 +26,9 @@ convert_lists_one <- function(text) {
   # mixed line endings become Unix line endings.
   if (grepl("\r\n", text, fixed = TRUE)) {
     unix_text <- gsub("\r\n", "\n", text, fixed = TRUE)
+    if (grepl("\r", unix_text, fixed = TRUE)) {
+      return(text)
+    }
     new_text <- convert_lists_one(unix_text)
     if (identical(new_text, unix_text)) {
       return(text)
@@ -200,10 +203,17 @@ split_at_lists <- function(text, mask, indent = NULL, roxy = FALSE, no_blank = N
     # other Markdown blocks after the list could change its meaning.
     # Text after the list that is indented like the text of an item would become part of the last item,
     # text after the list on the same line is safe because it is moved to the indentation of the list.
-    next_text <- after[!is_blank(after)][1]
+    # After a blank line, only a list is a problem.
+    next_line <- which(!is_blank(after))[1]
+    next_text <- after[next_line]
+    # Text before the list that is code in Markdown is not the place for a list,
+    # unless it is inside braces and therefore not text of its own.
+    too_deep <- lines$list_too_deep[[line]] ||
+      (lines$previous_too_deep[[line]] && braces$depth[[lines$start[[lines$previous[[line]]]]]] == 0L)
     ok <-
+      !(is.null(indent) && too_deep) &&
       !lines$after_md_item[[line]] &&
-      !any(is_md_block(next_text), na.rm = TRUE) &&
+      !any(if (isTRUE(next_line > 2L)) is_md_item(next_text) else is_md_block(next_text), na.rm = TRUE) &&
       !(list_no_blank && is.null(no_blank) && needs_separator(after))
 
     if (ok && is.null(indent) && is_blank(after[[1]]) && !is.na(next_text) && !grepl("^[ \t]*@[A-Za-z]", next_text)) {
@@ -251,6 +261,9 @@ split_at_lists <- function(text, mask, indent = NULL, roxy = FALSE, no_blank = N
 #   It is that of the line, but a list that is indented by four or more columns
 #   relative to the text before it would be parsed as a code block or as a continuation of the paragraph,
 #   such a list takes the indentation of the text before it.
+# - `list_too_deep`: if a list that starts on the line would be code in Markdown.
+# - `previous`, `previous_too_deep`: the index of the last line with text before the line, zero if none,
+#   and if that line is indented so much that it would be code in Markdown.
 # - `intro_head`: if the line is part of the title or the description of a roxygen comment,
 #   which are the first two paragraphs before the first tag.
 #   A blank line added there would move the text after it to the next section.
@@ -269,6 +282,14 @@ get_line_info <- function(text, mask) {
   previous_indent <- c("", indent)[previous + 1L]
   too_deep <- previous > 0L & indent_width(indent) - indent_width(previous_indent) >= 4L
 
+  list_indent <- ifelse(too_deep, previous_indent, indent)
+
+  # Markdown also reads text as code that is indented by four or more columns overall.
+  # The least indented line shows where the text starts.
+  base <- min(indent_width(indent[filled]), Inf)
+  list_too_deep <- indent_width(list_indent) - base >= 4L
+  previous_too_deep <- previous > 0L & indent_width(previous_indent) - base >= 4L
+
   is_tag <- grepl("^[ \t]*@[A-Za-z]", split_lines(mask))
   n_paragraphs <- cumsum(diff(c(FALSE, filled)) == 1L)
 
@@ -276,7 +297,10 @@ get_line_info <- function(text, mask) {
     text = lines,
     start = start,
     end = end,
-    list_indent = ifelse(too_deep, previous_indent, indent),
+    list_indent = list_indent,
+    list_too_deep = list_too_deep,
+    previous = previous,
+    previous_too_deep = previous_too_deep,
     intro_head = cumsum(is_tag) == 0L & n_paragraphs <= 2L,
     after_md_item = c(FALSE, is_md_item(lines))[previous + 1L]
   )

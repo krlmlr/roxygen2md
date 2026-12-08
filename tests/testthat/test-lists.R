@@ -86,12 +86,51 @@ test_that("convert_lists() indents the continuation lines of items", {
 
 test_that("convert_lists() keeps the indentation of the list", {
   expect_equal(convert_lists("  \\itemize{\n    \\item a\n  b\n  }"), "  * a\n    b")
-  expect_equal(convert_lists("\t\\itemize{\n\\item a\n}"), "\t* a")
+  expect_equal(convert_lists("\t\\itemize{\n\t\\item a\n\t}"), "\t* a")
 
   # Four or more columns relative to the text before the list would not be a list in Markdown
   expect_equal(convert_lists("Text\n   \\itemize{\\item a}"), "Text\n   * a")
   expect_equal(convert_lists("Text\n    \\itemize{\\item a}"), "Text\n* a")
   expect_equal(convert_lists("  Text\n\n        \\itemize{\\item a}"), "  Text\n\n  * a")
+})
+
+test_that("convert_lists() leaves lists unchanged that would be code in Markdown", {
+  # The list is indented by four or more columns relative to the least indented line,
+  # and the text before it is too close to move the list there.
+  input <- c(
+    "#' @details Intro\n#'   more text:\n#'     \\itemize{\n#'       \\item a\n#'     }",
+    "#' @details\n#'   more text:\n#'     \\itemize{\n#'       \\item a\n#'     }",
+    "#' @return A value\n#'   more text:\n#'\n#'     \\itemize{\n#'       \\item a\n#'     }",
+    "#' Title\n#'\n#'   Description:\n#'     \\itemize{\n#'       \\item a\n#'     }",
+    "#' @param x Text\n#'    more text:\n#'      \\itemize{\\item a}",
+    "Text\n more text:\n    \\itemize{\\item a}",
+    "\t\\itemize{\n\\item a\n}",
+    # The text before the list is indented by four or more columns itself
+    "#' @return A value\n#'   with\n#'     deeper text\n#'       \\itemize{\n#'         \\item a\n#'       }",
+    "#' @details\n#'     text:\n#' \\itemize{\n#'   \\item a\n#' }",
+    "#' Title\n#'\n#'     text:\n#'         \\itemize{\\item a}"
+  )
+
+  expect_equal(convert_lists(input), input)
+  expect_equal(markdownify(input), input)
+
+  # Three columns are fine, and so is a list that can move to the text before it
+  expect_equal(
+    convert_lists("#' @details Intro\n#'   more text:\n#'    \\itemize{\n#'      \\item a\n#'    }"),
+    "#' @details Intro\n#'   more text:\n#'    * a"
+  )
+  expect_equal(
+    convert_lists("#' @details Intro\n#'   more text:\n#'       \\itemize{\n#'         \\item a\n#'       }"),
+    "#' @details Intro\n#'   more text:\n#'   * a"
+  )
+  expect_equal(
+    convert_lists("#' @details \\preformatted{\n#'       f(x)\n#' } Arguments: \\itemize{\n#'   \\item a\n#' }"),
+    "#' @details \\preformatted{\n#'       f(x)\n#' } Arguments:\n#' * a"
+  )
+  expect_equal(
+    convert_lists("#' @param x Text:\n#'        \\itemize{\n#'          \\item a\n#'        }"),
+    "#' @param x Text:\n#' * a"
+  )
 })
 
 test_that("convert_lists() runs after the conversion of inline markup", {
@@ -379,12 +418,21 @@ test_that("convert_lists() leaves lists unchanged if Markdown markup follows the
   starts <- c("---", "===", "# a", "> a", "| a | b |", "<div>", "</div>", "<!-- a -->", "<br/>", "```")
   input <- c(
     paste0("#' @details\n#' \\itemize{\n#'   \\item a\n#' }\n#' ", starts),
-    paste0("\\itemize{\n  \\item a\n}\n\n", starts),
     paste0("\\itemize{\n  \\item a\n  ", starts, "\n}"),
     paste0("\\itemize{\n  \\item ", starts[-(1:4)], "\n}")
   )
 
   expect_equal(convert_lists(input), input)
+
+  # After a blank line, the markup is the same with and without the list
+  expect_equal(
+    convert_lists(paste0("\\itemize{\n  \\item a\n}\n\n", starts)),
+    paste0("* a\n\n", starts)
+  )
+  expect_equal(
+    convert_lists(paste0("#' @details\n#' \\itemize{\n#'   \\item a\n#' }\n#'\n#' ", starts)),
+    paste0("#' @details\n#' * a\n#'\n#' ", starts)
+  )
 
   # Links and comparisons are text
   expect_equal(
@@ -461,7 +509,12 @@ test_that("convert_lists() keeps Windows line endings", {
     "#' @details\r\n#' 1. `a`\r\n#'    b"
   )
 
-  unchanged <- "\\itemize{\r\n  \\item{a}{b}\r\n}\nc"
+  unchanged <- c(
+    "\\itemize{\r\n  \\item{a}{b}\r\n}\nc",
+    # Other carriage returns are not understood
+    "a\r\r\n\\itemize{\\item a}\r\n",
+    "a\r\\itemize{\\item a}\r\n"
+  )
   expect_equal(convert_lists(unchanged), unchanged)
 })
 
