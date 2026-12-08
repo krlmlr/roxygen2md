@@ -94,9 +94,12 @@ using `roxygen2md(scope = "none")`, `"simple"` and `"full"` in sequence:
 
 - `"none"` only adds `list(markdown = TRUE)` to the `Roxygen` field in `DESCRIPTION`
 - `"simple"` only converts elements like `\code{}` and `\emph{}`
-- `"full"` runs all conversions
-- `"unlink"` splits complicated `\code{}` tags with embedded `\link{}`
-- `"parens"` appends `()` to code that names a function of the package
+- `"full"` runs all conversions from Rd to Markdown
+
+Two optional helpers are separate steps that none of these stages run:
+
+- `"unlink"`, between `"simple"` and `"full"`, splits complicated `\code{}` tags with embedded `\link{}`
+- `"parens"`, after `"full"`, appends `()` to code that names a function of the package
 
 This helps isolating mostly automated changes from changes that require review.
 After this `find_rd()` shows the lines that still contain Rd-like markup.

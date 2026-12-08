@@ -82,9 +82,10 @@ A code span is left alone if
 such as "class", "column", "object", "variable", "argument", "called", "named", "instance of" or "defaults to",
 \item the word after it says what the name stands for,
 such as "object", "class", "column", "tibble", "data frame" or "vector",
-or their plural unless that reads as a verb,
+or their plural, unless that reads as a verb as in "\code{fun} values the first match",
 \item it lives in a paragraph that starts with \code{<}, such as an HTML block,
 \item it lives in a fenced or indented code block,
+which includes a paragraph that continues a list item after a blank line, indented by four or more columns,
 \item it lives in a paragraph that contains a backslash-escaped backtick or an Rd macro with arguments
 such as \verb{\\\code{}} or \verb{\\\link{}},
 \item it belongs to a tag other than \verb{@title}, \verb{@description}, \verb{@details}, \verb{@param}, \verb{@return}, \verb{@returns},

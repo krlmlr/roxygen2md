@@ -54,6 +54,9 @@ add_parens <- function(text, functions) {
   prose <- TRUE
   open_fence <- NA_character_
 
+  is_item <- grepl("^\\s*([*+-]|[0-9]+[.)])\\s", content)
+  is_split <- logical(length(lines))
+
   for (i in seq_along(lines)) {
     if (!is.na(tag[[i]])) {
       prose <- tag[[i]] %in% parens_prose_tags
@@ -75,6 +78,10 @@ add_parens <- function(text, functions) {
       next
     } else if (current == 0L) {
       current <- i
+    } else if (is_item[[i]]) {
+      # A list item starts a paragraph of its own, so that the words of its neighbors are not taken for its context
+      current <- i
+      is_split[[i]] <- TRUE
     }
 
     if (prose) {
@@ -84,8 +91,9 @@ add_parens <- function(text, functions) {
 
   for (start in setdiff(unique(paragraph), 0L)) {
     idx <- which(paragraph == start)
-    # Indented code block or HTML block
-    if (is.na(tag[[start]]) && grepl("^ {4}|^ *\t|^\\s*<", content[[start]])) {
+    # Indented code block or HTML block.
+    # This also skips a paragraph that continues a list item after a blank line with four or more columns of indentation.
+    if (is.na(tag[[start]]) && !is_split[[start]] && grepl("^ {4}|^ *\t|^\\s*<", content[[start]])) {
       next
     }
     new <- add_parens_paragraph(paste(lines[idx], collapse = "\n"), functions)
@@ -116,19 +124,19 @@ parens_after_words <- c(
   "tibble", "data frame", "data.frame", "vector"
 )
 
-# Plural nouns directly after a code span mark it as a class or another object, too.
-# They also read as verbs, as in "`fun` values speed", so they only count where a verb is unlikely:
-# before punctuation, a parenthesis, a quote, a dash, the end of the paragraph, or one of the connectors below.
+# Plural nouns directly after a code span mark it as a class or another object, too, whatever follows.
 parens_after_plurals <- c(
   "objects", "classes", "subclasses", "instances", "columns", "variables",
   "arguments", "parameters", "options", "fields", "slots", "elements", "components", "attributes", "values",
   "tibbles", "data frames", "data.frames", "vectors"
 )
 
-parens_after_connectors <- c(
-  "are", "were", "is", "be", "can", "will", "should", "must", "may", "have",
-  "and", "or", "of", "in", "with", "from", "that", "which", "as", "for", "by"
-)
+# The exception: these plurals are also transitive verbs, as in "`fun` values the first match".
+# Directly before one of the determiners below they are read as a verb, and do not block.
+# Determiners that also start a clause after a noun, such as "that", "all", "each" or "no", are left out.
+parens_after_verbs <- c("classes", "subclasses", "fields", "slots", "attributes", "values", "vectors")
+
+parens_after_determiners <- c("the", "a", "an", "its", "their", "every", "this", "these", "those")
 
 # A link, one of the words above, or an article with at most one more word.
 # That word does not end a sentence and is not a list marker.
@@ -143,9 +151,14 @@ parens_after_rx <- paste0(
   "^\\]|^[(]|^[$@[]|^\\s*<-(?!>)|^::|^[[:alnum:]_]|(?i)^\\s+(",
   paste(gsub(" ", "\\s+", gsub(".", "[.]", parens_after_words, fixed = TRUE), fixed = TRUE), collapse = "|"),
   ")(?![[:alnum:]_]|[.][[:alnum:]])|(?i)^\\s+(",
-  paste(gsub(" ", "\\s+", gsub(".", "[.]", parens_after_plurals, fixed = TRUE), fixed = TRUE), collapse = "|"),
-  ")(\\s*([(,;:!?)\"'\u2013\u2014-]|[.](?![[:alnum:]])|$)|\\s+(",
-  paste(parens_after_connectors, collapse = "|"),
+  paste(
+    gsub(" ", "\\s+", gsub(".", "[.]", setdiff(parens_after_plurals, parens_after_verbs), fixed = TRUE), fixed = TRUE),
+    collapse = "|"
+  ),
+  ")(?![[:alnum:]_]|[.][[:alnum:]])|(?i)^\\s+(",
+  paste(parens_after_verbs, collapse = "|"),
+  ")(?![[:alnum:]_]|[.][[:alnum:]])(?!\\s+(",
+  paste(parens_after_determiners, collapse = "|"),
   ")(?![[:alnum:]_.]))"
 )
 

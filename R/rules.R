@@ -132,9 +132,10 @@ markdownify <- function(text, scope = c("full", "simple", "unlink", "indent", "p
   #'   such as "class", "column", "object", "variable", "argument", "called", "named", "instance of" or "defaults to",
   #' - the word after it says what the name stands for,
   #'   such as "object", "class", "column", "tibble", "data frame" or "vector",
-  #'   or their plural unless that reads as a verb,
+  #'   or their plural, unless that reads as a verb as in "`fun` values the first match",
   #' - it lives in a paragraph that starts with `<`, such as an HTML block,
   #' - it lives in a fenced or indented code block,
+  #'   which includes a paragraph that continues a list item after a blank line, indented by four or more columns,
   #' - it lives in a paragraph that contains a backslash-escaped backtick or an Rd macro with arguments
   #'   such as `\\code{}` or `\\link{}`,
   #' - it belongs to a tag other than `@title`, `@description`, `@details`, `@param`, `@return`, `@returns`,

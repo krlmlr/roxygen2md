@@ -392,8 +392,37 @@ test_that("parens scope leaves spans alone that the words after mark as an objec
     expect_equal(markdownify(!!text, "parens", functions = functions), !!text)
     text <- paste0("#' (in `fun` ", word, ").")
     expect_equal(markdownify(!!text, "parens", functions = functions), !!text)
+    text <- paste0("#' `fun` ", word, " returned by")
+    expect_equal(markdownify(!!text, "parens", functions = functions), !!text)
+  }
+
+  # Only plurals that are also transitive verbs are read as a verb, and only before a determiner
+  for (word in setdiff(parens_after_plurals, parens_after_verbs)) {
     text <- paste0("#' `fun` ", word, " the files")
-    expect_equal(markdownify(!!text, "parens", functions = functions), !!sub("fun", "fun()", text))
+    expect_equal(markdownify(!!text, "parens", functions = functions), !!text)
+  }
+  for (word in parens_after_verbs) {
+    for (determiner in parens_after_determiners) {
+      text <- paste0("#' `fun` ", word, " ", determiner, " files")
+      expect_equal(markdownify(!!text, "parens", functions = functions), !!sub("fun", "fun()", text))
+    }
+    text <- paste0("#' `fun` ", word, " them")
+    expect_equal(markdownify(!!text, "parens", functions = functions), !!text)
+  }
+  expect_equal(
+    markdownify("#' `fun` values\n#' the first match, `fun` VALUES  The match", "parens", functions = functions),
+    "#' `fun()` values\n#' the first match, `fun()` VALUES  The match"
+  )
+
+  for (probe in c(
+    "returned by", "created earlier", "do not", "has", "was", "could", "when", "if", "but", "to", "into", "on", "than",
+    "whose", "it", "you", "that are", "all have", "each have", "no longer", "/ x", "] x", "} x", "\u2026", "\"x\"",
+    "*x*", "`x`", "theme", "android", "by.x", "the.x"
+  )) {
+    text <- paste0("#' `fun` values ", probe)
+    expect_equal(markdownify(!!text, "parens", functions = functions), !!text)
+    text <- paste0("#' `fun` objects ", probe)
+    expect_equal(markdownify(!!text, "parens", functions = functions), !!text)
   }
   expect_unchanged("in `fun` objects.\n#' More")
   expect_unchanged("in `fun` objects are returned")
@@ -405,20 +434,12 @@ test_that("parens scope leaves spans alone that the words after mark as an objec
   expect_unchanged("#' `fun` objects\n#' and more")
   expect_unchanged("`fun` columns of `y`")
 
-  for (word in parens_after_connectors) {
-    text <- paste0("#' `fun` objects ", word, " here")
-    expect_equal(markdownify(!!text, "parens", functions = functions), !!text)
-  }
-  expect_equal(
-    markdownify("`fun` objects android, `fun` values isolation, `fun` fields by.x", "parens", functions = functions),
-    "`fun()` objects android, `fun()` values isolation, `fun()` fields by.x"
-  )
-
   # Plural forms also read as verbs
   expect_equal(
-    markdownify("`fun` lists the files, `fun` values speed, `fun` objects to this, `fun` list", "parens", functions = functions),
-    "`fun()` lists the files, `fun()` values speed, `fun()` objects to this, `fun()` list"
+    markdownify("`fun` lists the files, `fun` values the files, `fun` list, `fun` valuesx the", "parens", functions = functions),
+    "`fun()` lists the files, `fun()` values the files, `fun()` list, `fun()` valuesx the"
   )
+  expect_unchanged("`fun` values speed, `fun` objects to this, `fun` objects the files")
   expect_unchanged("the `fun`  tibble.")
   expect_unchanged("the `fun` data\n#' frame")
   expect_unchanged("#' the `fun`\n#' class")
@@ -594,4 +615,33 @@ test_that("parens scope does not carry an article across sentences, list items o
 test_that("parens scope treats a logical missing value like the other scopes", {
   expect_equal(markdownify(NA, "parens", functions = "fun"), markdownify(NA, "simple"))
   expect_equal(markdownify(NA, "parens", functions = "fun"), NA_character_)
+})
+
+test_that("parens scope treats each list item as a paragraph of its own", {
+  functions <- c("fun", "gun")
+
+  text <- "#' * `fun` objects\n#' * `gun` columns\n#' * something else"
+  expect_equal(markdownify(text, "parens", functions = functions), text)
+  text <- "#' 1. `fun` objects\n#' 2) `gun` values\n#' - the rest\n#' + `fun` vectors\n#'     * the nested"
+  expect_equal(markdownify(text, "parens", functions = functions), text)
+
+  # On the output of the full scope
+  rd <- "#' \\itemize{\n#'   \\item \\code{fun} objects\n#'   \\item \\code{gun} columns\n#'   \\item something else\n#'   \\item \\code{fun} does this\n#' }"
+  md <- markdownify(rd, "full")
+  expect_match(md, "`fun` objects\n", fixed = TRUE)
+  expect_equal(
+    markdownify(md, "parens", functions = functions),
+    sub("`fun` does", "`fun()` does", md, fixed = TRUE)
+  )
+
+  # Items are prose, also when nested deeply or after a line of text
+  expect_equal(
+    markdownify("#' Text\n#' - `fun` does\n#'     - `gun` does\n#'       more `fun`", "parens", functions = functions),
+    "#' Text\n#' - `fun()` does\n#'     - `gun()` does\n#'       more `fun()`"
+  )
+  # A continuation paragraph indented by four columns is taken for a code block
+  expect_equal(
+    markdownify("#' 1.  `fun` does\n#'\n#'     `fun` continues\n#'\n#'    `fun` continues", "parens", functions = functions),
+    "#' 1.  `fun()` does\n#'\n#'     `fun` continues\n#'\n#'    `fun()` continues"
+  )
 })
