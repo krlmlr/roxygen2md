@@ -162,7 +162,7 @@ split_at_lists <- function(text, mask, indent = NULL, roxy = FALSE, no_blank = N
     return(unchanged)
   }
 
-  lines <- get_line_info(text, mask)
+  lines <- get_line_info(text, mask, roxy)
   n <- nchar(text)
 
   pieces <- list()
@@ -268,7 +268,7 @@ split_at_lists <- function(text, mask, indent = NULL, roxy = FALSE, no_blank = N
 #   which are the first two paragraphs before the first tag.
 #   A blank line added there would move the text after it to the next section.
 # - `after_md_item`: if the text before the line ends with what looks like a Markdown list item.
-get_line_info <- function(text, mask) {
+get_line_info <- function(text, mask, roxy) {
   lines <- split_lines(text)
   n <- length(lines)
   end <- cumsum(nchar(lines) + 1L) - 1L
@@ -287,6 +287,10 @@ get_line_info <- function(text, mask) {
   # Markdown also reads text as code that is indented by four or more columns overall.
   # The least indented line shows where the text starts.
   base <- min(indent_width(indent[filled]), Inf)
+  if (roxy) {
+    # roxygen2 takes one space off after the prefix, more than that is indentation
+    base <- min(base, 1L)
+  }
   list_too_deep <- indent_width(list_indent) - base >= 4L
   previous_too_deep <- previous > 0L & indent_width(previous_indent) - base >= 4L
 

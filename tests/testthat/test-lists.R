@@ -108,11 +108,20 @@ test_that("convert_lists() leaves lists unchanged that would be code in Markdown
     # The text before the list is indented by four or more columns itself
     "#' @return A value\n#'   with\n#'     deeper text\n#'       \\itemize{\n#'         \\item a\n#'       }",
     "#' @details\n#'     text:\n#' \\itemize{\n#'   \\item a\n#' }",
-    "#' Title\n#'\n#'     text:\n#'         \\itemize{\\item a}"
+    "#' Title\n#'\n#'     text:\n#'         \\itemize{\\item a}",
+    # In a roxygen comment, only one space after the prefix is not indentation
+    "#'  Title\n#'\n#'  Description:\n#'     \\itemize{\n#'       \\item a\n#'     }",
+    "#'      \\itemize{\n#'        \\item a\n#'      }"
   )
 
   expect_equal(convert_lists(input), input)
   expect_equal(markdownify(input), input)
+
+  expect_equal(
+    convert_lists("#'  Title\n#'\n#'  Description:\n#'    \\itemize{\n#'      \\item a\n#'    }"),
+    "#'  Title\n#'\n#'  Description:\n#'    * a"
+  )
+  expect_equal(convert_lists("     \\itemize{\n       \\item a\n     }"), "     * a")
 
   # Three columns are fine, and so is a list that can move to the text before it
   expect_equal(
