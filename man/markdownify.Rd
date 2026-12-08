@@ -4,7 +4,11 @@
 \alias{markdownify}
 \title{Convert text to Markdown}
 \usage{
-markdownify(text, scope = c("full", "simple", "unlink", "indent", "none"))
+markdownify(
+  text,
+  scope = c("full", "simple", "unlink", "indent", "parens", "none"),
+  functions = NULL
+)
 }
 \arguments{
 \item{text}{A character vector containing \code{.Rd} style annotations.}
@@ -12,7 +16,12 @@ markdownify(text, scope = c("full", "simple", "unlink", "indent", "none"))
 \item{scope}{The scope of transformations:
 \code{"simple"} runs only transformations that shouldn't substantially change the resulting \code{.Rd} files,
 \code{"full"} runs all transformations.
-In larger packages, run \code{"none"}, double-check and track the changes, and then run \code{"simple"} and then \code{"full"}.}
+In larger packages, run \code{"none"}, double-check and track the changes, and then run \code{"simple"} and then \code{"full"}.
+\code{"unlink"}, \code{"indent"} and \code{"parens"} are helpers that each run a single transformation.
+\code{"parens"} appends \verb{()} to Markdown code spans that name a known function.}
+
+\item{functions}{A character vector of function names, required with \code{scope = "parens"} and ignored otherwise.
+Qualified names of the form \code{pkg::name} are matched literally.}
 }
 \value{
 The same vector with \code{.Rd} style annotations converted to Markdown style annotations.
@@ -51,6 +60,38 @@ With \code{scope = "unlink"}, \emph{only} the following elements are translated:
 }
 
 With \code{scope = "indent"}, \verb{@param} and \verb{@return} tags spanning multiple lines are indented with two spaces.
+
+With \code{scope = "parens"}, \emph{only} the following is done:
+\verb{()} is appended to Markdown code spans that consist of nothing but the name of a known function,
+so that \code{`fun`} becomes \code{`fun()`}.
+The known functions are those passed in the \code{functions} argument,
+\code{\link[=roxygen2md]{roxygen2md()}} passes the functions defined in the package.
+The same name can also stand for a class, a column or another object, which cannot be told apart in general:
+review the result.
+A code span is left alone if
+\itemize{
+\item it contains anything but a single name or \code{pkg::name}, including a name that already carries parentheses,
+\item its name is not a known function,
+\item its name is documented with \verb{@param} in the same element of \code{text},
+\item it uses more than one backtick as delimiter,
+\item it is the text of a link such as \verb{[`fun`]} or \verb{[`fun`][topic]},
+\item it is directly followed by \code{(}, \code{$}, \code{[}, \code{@}, \code{::}, a letter or a digit,
+\item it is followed by \verb{<-}, directly or after whitespace,
+\item it follows "a" or "an", directly or after one more word,
+\item the words before it say what the name stands for,
+such as "class", "column", "object", "variable", "argument", "called", "named", "instance of" or "defaults to",
+\item the word after it says what the name stands for,
+such as "object", "class", "column", "tibble", "data frame" or "vector",
+or their plural, unless that reads as a verb as in "\code{fun} values the first match",
+\item it lives in a paragraph that starts with \code{<}, such as an HTML block,
+\item it lives in a fenced or indented code block,
+which includes a paragraph that continues a list item after a blank line, indented by four or more columns,
+\item it lives in a paragraph that contains a backslash-escaped backtick or an Rd macro with arguments
+such as \verb{\\\code{}} or \verb{\\\link{}},
+\item it belongs to a tag other than \verb{@title}, \verb{@description}, \verb{@details}, \verb{@param}, \verb{@return}, \verb{@returns},
+\verb{@section}, \verb{@seealso}, \verb{@note}, \verb{@format}, \verb{@field}, \verb{@slot} and \verb{@describeIn},
+\item \verb{@noMd} occurs in the same element of \code{text}.
+}
 }
 \examples{
 text <- c(
@@ -60,5 +101,12 @@ text <- c(
 
 text
 markdownify(text)
+
+# Append parentheses to the names of known functions
+markdownify(
+  "Calls `fun` on `x`, see also `pkg::other` and `fun()`.",
+  scope = "parens",
+  functions = c("fun", "pkg::other")
+)
 
 }

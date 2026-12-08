@@ -5,6 +5,8 @@
 #'
 #' @param text A character vector containing `.Rd` style annotations.
 #' @inheritParams roxygen2md
+#' @param functions A character vector of function names, required with `scope = "parens"` and ignored otherwise.
+#'   Qualified names of the form `pkg::name` are matched literally.
 #'
 #' @return The same vector with `.Rd` style annotations converted to Markdown style annotations.
 #' @export
@@ -18,8 +20,19 @@
 #' text
 #' markdownify(text)
 #'
-markdownify <- function(text, scope = c("full", "simple", "unlink", "indent", "none")) {
+#' # Append parentheses to the names of known functions
+#' markdownify(
+#'   "Calls `fun` on `x`, see also `pkg::other` and `fun()`.",
+#'   scope = "parens",
+#'   functions = c("fun", "pkg::other")
+#' )
+#'
+markdownify <- function(text, scope = c("full", "simple", "unlink", "indent", "parens", "none"), functions = NULL) {
   scope <- match.arg(scope)
+
+  if (scope == "parens") {
+    check_functions(functions)
+  }
 
   #' @description
   #' The `scope` argument controls the depth of the transformation.
@@ -98,6 +111,42 @@ markdownify <- function(text, scope = c("full", "simple", "unlink", "indent", "n
     NULL
   )
 
+  #' With `scope = "parens"`, _only_ the following is done:
+  #' `()` is appended to Markdown code spans that consist of nothing but the name of a known function,
+  #' so that `` `fun` `` becomes `` `fun()` ``.
+  #' The known functions are those passed in the `functions` argument,
+  #' [roxygen2md()] passes the functions defined in the package.
+  #' The same name can also stand for a class, a column or another object, which cannot be told apart in general:
+  #' review the result.
+  #' A code span is left alone if
+  #'
+  #' - it contains anything but a single name or `pkg::name`, including a name that already carries parentheses,
+  #' - its name is not a known function,
+  #' - its name is documented with `@param` in the same element of `text`,
+  #' - it uses more than one backtick as delimiter,
+  #' - it is the text of a link such as `` [`fun`] `` or `` [`fun`][topic] ``,
+  #' - it is directly followed by `(`, `$`, `[`, `@`, `::`, a letter or a digit,
+  #' - it is followed by `<-`, directly or after whitespace,
+  #' - it follows "a" or "an", directly or after one more word,
+  #' - the words before it say what the name stands for,
+  #'   such as "class", "column", "object", "variable", "argument", "called", "named", "instance of" or "defaults to",
+  #' - the word after it says what the name stands for,
+  #'   such as "object", "class", "column", "tibble", "data frame" or "vector",
+  #'   or their plural, unless that reads as a verb as in "`fun` values the first match",
+  #' - it lives in a paragraph that starts with `<`, such as an HTML block,
+  #' - it lives in a fenced or indented code block,
+  #'   which includes a paragraph that continues a list item after a blank line, indented by four or more columns,
+  #' - it lives in a paragraph that contains a backslash-escaped backtick or an Rd macro with arguments
+  #'   such as `\\code{}` or `\\link{}`,
+  #' - it belongs to a tag other than `@title`, `@description`, `@details`, `@param`, `@return`, `@returns`,
+  #'   `@section`, `@seealso`, `@note`, `@format`, `@field`, `@slot` and `@describeIn`,
+  #' - `@noMd` occurs in the same element of `text`.
+  #'
+  parens_transformers <- c(
+    function(text) add_parens(text, functions),
+    NULL
+  )
+
   if (scope == "full") {
     transformers <- c(full_transformers, simple_transformers, list_transformers)
   } else if (scope == "simple") {
@@ -106,6 +155,8 @@ markdownify <- function(text, scope = c("full", "simple", "unlink", "indent", "n
     transformers <- c(unlink_transformers)
   } else if (scope == "indent") {
     transformers <- c(indent_transformers)
+  } else if (scope == "parens") {
+    transformers <- c(parens_transformers)
   } else {
     transformers <- list()
   }
