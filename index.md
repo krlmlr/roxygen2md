@@ -23,6 +23,7 @@ The following Rd code is converted to the Markdown equivalent:
 - `\url{}`
 - `\code{...}`
 - Various variants of `\code{\link{...}}` and `\code{\link[...]{...}}` (only with `scope = "full"`, see below)
+- `\itemize{}` and `\enumerate{}`, to Markdown lists (only with `scope = "full"`)
 
 If necessary, `DESCRIPTION` is edited to enable Markdown in roxygen blocks.
 You'll need `roxygen2` version 6.0.0 or later.
@@ -30,6 +31,32 @@ You'll need `roxygen2` version 6.0.0 or later.
 Call `roxygen2md::roxygen2md()` in your package's directory, or navigate to "Tools/Addins/Rd to Markdown" in RStudio.
 
 The substitutions are not completely safe, please carefully examine the results!
+
+## Goals and non-goals
+
+roxygen2md aims to:
+
+- Replace Rd syntax with its Markdown equivalent in the roxygen2 comments of the package's R files,
+  covering `\emph{}`, `\bold{}` and `\strong{}`, `\href{}`, `\url{}`, `\code{}`, the `\link{}` variants and `\linkS4class{}`.
+- Enable Markdown in roxygen blocks: the `Roxygen` field is added to `DESCRIPTION` when it is missing,
+  and when the field exists without Markdown enabled, you are told what to change.
+- Let you convert in stages through the `scope` argument,
+  which helps isolate mostly automated changes from changes that require review.
+- Point at what is left: `find_rd()` lists the roxygen2 comment lines in your R files that still contain Rd-like markup,
+  whether or not the conversion covers that markup, and its result shows in a markers pane when printed in RStudio.
+  Not every line it lists needs converting.
+
+It does not try to:
+
+- Run unattended:
+  `roxygen2md()` and `find_rd()` are designed for interactive use, the substitutions are not completely safe,
+  and you should carefully examine the results.
+- Find a Markdown translation for every nested construct:
+  `scope = "unlink"` is an optional helper that strips the `\link{}` wrapper from every link without options, keeping its text, and leaves `\link[pkg]{}` alone,
+  which is useful where `\code{...\link{...}...}` has no readable translation,
+  and `@seealso` tags or pkgdown's auto-link feature can take over from there.
+- Convert sources in other encodings:
+  the package's `DESCRIPTION` must declare `UTF-8` or `ASCII`, so recode your files first if it does not.
 
 ## Installation
 
@@ -72,7 +99,7 @@ using `roxygen2md(scope = "none")`, `"simple"` and `"full"` in sequence:
 - `"parens"` appends `()` to code that names a function of the package
 
 This helps isolating mostly automated changes from changes that require review.
-After this `find_rd()` shows remaining Rd format artifacts that were not handled by the conversion.
+After this `find_rd()` shows the lines that still contain Rd-like markup.
 
 See <https://github.com/rstudio/rmarkdown/pull/1583> for an example conversion.
 
@@ -126,7 +153,7 @@ Review the changes, and remove the unwanted ones.
 
 ### Manual conversion
 
-The `find_rd()` functions shows positions of Rd-like comments that were not handled by the conversion.
+The `find_rd()` function shows the positions of lines that still contain Rd-like markup.
 In RStudio, a markers pane will open.
 
 ## Limitations

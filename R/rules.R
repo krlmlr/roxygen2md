@@ -83,6 +83,17 @@ markdownify <- function(text, scope = c("full", "simple", "unlink", "indent", "p
     NULL
   )
 
+  # Lists are converted last, when the text of their items is already Markdown
+  list_transformers <- c(
+    #'
+    #' - `\\itemize{}` and `\\enumerate{}`, to Markdown lists.
+    #'   Both `\\item text` and `\\item{text}` are understood, also in nested lists.
+    #'   A list that contains anything else, such as `\\item{term}{definition}`,
+    #'   or whose braces do not match, is left unchanged, and so is `\\describe{}`.
+    convert_lists,
+    NULL
+  )
+
   #'
   #' With `scope = "unlink"`, _only_ the following elements are translated:
   unlink_transformers <- c(
@@ -136,7 +147,7 @@ markdownify <- function(text, scope = c("full", "simple", "unlink", "indent", "p
   )
 
   if (scope == "full") {
-    transformers <- c(full_transformers, simple_transformers)
+    transformers <- c(full_transformers, simple_transformers, list_transformers)
   } else if (scope == "simple") {
     transformers <- c(simple_transformers)
   } else if (scope == "unlink") {
