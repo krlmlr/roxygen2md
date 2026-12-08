@@ -23,6 +23,7 @@ The following Rd code is converted to the Markdown equivalent:
 - `\url{}`
 - `\code{...}`
 - Various variants of `\code{\link{...}}` and `\code{\link[...]{...}}` (only with `scope = "full"`, see below)
+- `\itemize{}` and `\enumerate{}`, to Markdown lists (only with `scope = "full"`)
 
 If necessary, `DESCRIPTION` is edited to enable Markdown in roxygen blocks.
 You'll need `roxygen2` version 6.0.0 or later.
@@ -36,7 +37,7 @@ The substitutions are not completely safe, please carefully examine the results!
 roxygen2md aims to:
 
 - Replace Rd syntax with its Markdown equivalent in the roxygen2 comments of the package's R files,
-  covering `\emph{}`, `\bold{}` and `\strong{}`, `\href{}`, `\url{}`, `\code{}`, the `\link{}` variants and `\linkS4class{}`.
+  covering `\emph{}`, `\bold{}` and `\strong{}`, `\href{}`, `\url{}`, `\code{}`, the `\link{}` variants, `\linkS4class{}`, and `\itemize{}` and `\enumerate{}` lists.
 - Enable Markdown in roxygen blocks: the `Roxygen` field is added to `DESCRIPTION` when it is missing,
   and when the field exists without Markdown enabled, you are told what to change.
 - Let you convert in stages through the `scope` argument,
@@ -129,7 +130,7 @@ Render the documentation with [pkgdown](https://pkgdown.r-lib.org/) to take adva
 
 ### Full conversion
 
-Running `roxygen2md()` after `scope = "simple"` (and running `devtools::document()`) converts all `\link{}` expressions.
+Running `roxygen2md()` after `scope = "simple"` (and running `devtools::document()`) converts all `\link{}` expressions, and turns `\itemize{}` and `\enumerate{}` into Markdown lists.
 This is the trickiest part of the entire conversion.
 Due to the staged approach, the changeset is reduced to a minimum.
 Review carefully, luckily `R CMD check` catches bad links introduced in this stage.
