@@ -353,7 +353,105 @@ test_that("convert_lists() ignores the braces in code", {
   )
 })
 
+test_that("convert_lists() leaves lists unchanged if the text after them would join the last item", {
+  input <- c(
+    "\\itemize{\n  \\item a\n  \\item b\n}\n  continued text",
+    "#' @details\n#' \\itemize{\n#'   \\item a\n#' }\n#'\n#'    continued text",
+    "\\enumerate{\n  \\item a\n}\n\ttext",
+    # After a nested list
+    "\\itemize{\n\\item{a\nmore\n\\itemize{\\item b}\n  tail text}\n}",
+    "\\itemize{\n  \\item a\n    more\n    \\itemize{\n      \\item b\n    }\n\n      tail text\n}"
+  )
+
+  expect_equal(convert_lists(input), input)
+  expect_equal(markdownify(input), input)
+
+  expect_equal(convert_lists("  \\itemize{\n    \\item a\n  }\n   text"), "  * a\n\n   text")
+  expect_equal(convert_lists("\\itemize{\n  \\item a\n}\n  @return b"), "* a\n  @return b")
+  expect_equal(convert_lists("\\itemize{\n  \\item a\n}   text\n   more"), "* a\n\ntext\n   more")
+  expect_equal(
+    convert_lists("\\itemize{\n\\item{a\n  more\n  \\itemize{\\item b}\n  tail text}\n}"),
+    "* a\n  more\n  * b\n\n  tail text"
+  )
+})
+
+test_that("convert_lists() leaves lists unchanged if Markdown markup follows them", {
+  starts <- c("---", "===", "# a", "> a", "| a | b |", "<div>", "</div>", "<!-- a -->", "<br/>", "```")
+  input <- c(
+    paste0("#' @details\n#' \\itemize{\n#'   \\item a\n#' }\n#' ", starts),
+    paste0("\\itemize{\n  \\item a\n}\n\n", starts),
+    paste0("\\itemize{\n  \\item a\n  ", starts, "\n}"),
+    paste0("\\itemize{\n  \\item ", starts[-(1:4)], "\n}")
+  )
+
+  expect_equal(convert_lists(input), input)
+
+  # Links and comparisons are text
+  expect_equal(
+    convert_lists("\\itemize{\n  \\item <https://example.com>\n    <a@example.com> or\n    < 1\n}\n<https://example.com>"),
+    "* <https://example.com>\n  <a@example.com> or\n  < 1\n\n<https://example.com>"
+  )
+})
+
+test_that("convert_lists() ignores code on the line of the examples tag", {
+  expect_equal(
+    convert_lists("#' @details\n#' \\itemize{\\item a}\n#' @examples \\dontrun{\n#' f()\n#' }"),
+    "#' @details\n#' * a\n#' @examples \\dontrun{\n#' f()\n#' }"
+  )
+  expect_equal(
+    convert_lists("#' @details\n#' \\itemize{\\item a}\n#' @examplesIf identical(x, '}')\n#' f('{')"),
+    "#' @details\n#' * a\n#' @examplesIf identical(x, '}')\n#' f('{')"
+  )
+
+  input <- "#' @examples cat('\\itemize{\\item a}')"
+  expect_equal(convert_lists(input), input)
+})
+
+test_that("convert_lists() pairs code fences by character and length", {
+  input <- c(
+    "````\n```\n\\itemize{\\item a}\n```\n````",
+    "```\n~~~\n\\itemize{\\item a}\n```",
+    "~~~~ r\n\\itemize{\\item a}\n~~~\n\\itemize{\\item b}\n~~~~~",
+    "```\n``` r\n\\itemize{\\item a}\n```"
+  )
+  expect_equal(convert_lists(input), input)
+
+  expect_equal(
+    convert_lists("~~~\n}\n```\n~~~\n````\n```\n{\n````\n\\itemize{\\item a}"),
+    "~~~\n}\n```\n~~~\n````\n```\n{\n````\n* a"
+  )
+})
+
+test_that("convert_lists() ends an open code fence at the next tag", {
+  expect_equal(
+    convert_lists("#' @details\n#' ```\n#' {\n#' @examples a\n#' @return\n#' \\itemize{\\item b}"),
+    "#' @details\n#' ```\n#' {\n#' @examples a\n#' @return\n#' * b"
+  )
+
+  input <- "#' ```\n#' \\itemize{\\item a}\n#' @examples \\itemize{\\item b}"
+  expect_equal(convert_lists(input), input)
+})
+
+test_that("convert_lists() keeps lists apart that follow each other", {
+  expect_equal(
+    convert_lists("\\itemize{\\item a}\n\\itemize{\\item b}\n\n\\itemize{\\item c}\n\\enumerate{\\item d}\n\\enumerate{\\item e\n\\item f}"),
+    "* a\n- b\n\n* c\n1. d\n1) e\n2) f"
+  )
+  expect_equal(
+    convert_lists("\\itemize{\n\\item a\n  \\enumerate{\\item b}\n  \\enumerate{\\item c}\n}\n\\itemize{\\item d}"),
+    "* a\n  1. b\n  1) c\n- d"
+  )
+  expect_equal(
+    convert_lists("\\itemize{\\item a}\ntext\n\\itemize{\\item b}\n\\itemize{\\item{c}{d}}\n\\itemize{\\item e}"),
+    "* a\n\ntext\n* b\n\n\\itemize{\\item{c}{d}}\n* e"
+  )
+})
+
 test_that("convert_lists() keeps Windows line endings", {
+  # Mixed line endings become Unix line endings if a list is converted
+  expect_equal(convert_lists("Text:\r\n\\itemize{\n  \\item a\r\n}\nMore\r\n"), "Text:\n* a\n\nMore\n")
+  expect_equal(convert_lists("a\r\n\\itemize{\\item b}\n"), "a\n* b\n")
+
   expect_equal(
     convert_lists("Text:\r\n\\itemize{\r\n  \\item a\r\n  \\item{b}\r\n}\r\nMore\r\n"),
     "Text:\r\n* a\r\n* b\r\n\r\nMore\r\n"
