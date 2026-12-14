@@ -4,7 +4,6 @@
 # It builds nothing: it takes the tarball from a green run of R-CMD-check.yaml on the same commit.
 # Every upload is started by hand, because each one sends an email:
 # `gh workflow run builders.yaml --repo r-lib/roxygen2md --ref <branch>`.
-# Only on r-lib/roxygen2md: in a fork, the job is skipped.
 on:
   workflow_dispatch:
     inputs:
@@ -23,7 +22,6 @@ permissions: {}
 
 jobs:
   builders:
-    if: github.repository == 'r-lib/roxygen2md'
     uses: krlmlr/r-release-actions/.github/workflows/builders.yaml@main
     permissions:
       actions: read
