@@ -4,13 +4,15 @@
 \alias{roxygen2md}
 \title{Convert from Rd to Markdown in roxygen2 comments}
 \usage{
-roxygen2md(scope = c("full", "simple", "unlink", "indent", "none"))
+roxygen2md(scope = c("full", "simple", "unlink", "indent", "parens", "none"))
 }
 \arguments{
 \item{scope}{The scope of transformations:
 \code{"simple"} runs only transformations that shouldn't substantially change the resulting \code{.Rd} files,
 \code{"full"} runs all transformations.
-In larger packages, run \code{"none"}, double-check and track the changes, and then run \code{"simple"} and then \code{"full"}.}
+In larger packages, run \code{"none"}, double-check and track the changes, and then run \code{"simple"} and then \code{"full"}.
+\code{"unlink"}, \code{"indent"} and \code{"parens"} are helpers that each run a single transformation.
+\code{"parens"} appends \verb{()} to Markdown code spans that name a known function.}
 }
 \value{
 List of changed files, invisibly
@@ -20,6 +22,10 @@ Performs various substitutions in all \code{.R} files in a package to make use o
 This function is designed for interactive use, see \code{\link[=markdownify]{markdownify()}} for details on the transformations.
 Also attempts to enable Markdown support in \code{roxygen2} by adding a field to \code{DESCRIPTION}.
 Carefully examine the results after running this function!
+}
+\details{
+With \code{scope = "parens"}, the known functions are those defined in the package.
+For this, every file in \verb{R/} must parse, otherwise the function aborts before writing any R file.
 }
 \examples{
 if (interactive()) {
@@ -49,5 +55,10 @@ if (interactive()) {
 
   # 4. Convert everything, including links
   roxygen2md("full")
+
+  menu("Please examine/commit the changes and press 1 <enter> to continue.")
+
+  # 5. (Optionally) Append parentheses to the names of the package's functions
+  roxygen2md("parens")
 }
 }

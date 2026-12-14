@@ -93,8 +93,12 @@ using `roxygen2md(scope = "none")`, `"simple"` and `"full"` in sequence:
 
 - `"none"` only adds `list(markdown = TRUE)` to the `Roxygen` field in `DESCRIPTION`
 - `"simple"` only converts elements like `\code{}` and `\emph{}`
-- `"full"` runs all conversions
-- `"unlink"` splits complicated `\code{}` tags with embedded `\link{}`
+- `"full"` runs all conversions from Rd to Markdown
+
+Two optional helpers are separate steps that none of these stages run:
+
+- `"unlink"`, between `"simple"` and `"full"`, splits complicated `\code{}` tags with embedded `\link{}`
+- `"parens"`, after `"full"`, appends `()` to code that names a function of the package
 
 This helps isolating mostly automated changes from changes that require review.
 After this [`find_rd()`](https://roxygen2md.r-lib.org/reference/find_rd.html) shows the lines that still contain Rd-like markup.
@@ -133,6 +137,21 @@ Running [`roxygen2md()`](https://roxygen2md.r-lib.org/reference/roxygen2md.html)
 This is the trickiest part of the entire conversion.
 Due to the staged approach, the changeset is reduced to a minimum.
 Review carefully, luckily `R CMD check` catches bad links introduced in this stage.
+
+### Adding parentheses
+
+Optionally, run `roxygen2md(scope = "parens")` after the conversion (and running [`devtools::document()`](https://devtools.r-lib.org/reference/document.html)).
+This appends `()` to Markdown code that consists of nothing but the name of a function defined in the package,
+so that `` `my_function` `` becomes `` `my_function()` ``.
+Function names with parentheses are easier to tell apart from arguments and other objects,
+and [pkgdown](https://pkgdown.r-lib.org/) links them automatically.
+
+Only functions defined at the top level of the package's `R/` files with `name <- function(...)` are known.
+Arguments of the documented function, links such as `` [`my_function`] ``, code blocks, examples,
+and paragraphs that still contain Rd macros such as `\code{}` are left alone,
+as is code that the surrounding words mark as something else, as in "a `my_class` object" or "the column `n`".
+A name shared between a function of the package and a class, a column or another object can still be hit.
+Review the changes, and remove the unwanted ones.
 
 ### Manual conversion
 

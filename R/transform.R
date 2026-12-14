@@ -5,6 +5,10 @@ transform_files <- function(files, scope) {
     transform_roxy_lines(text, scope)
   }
 
+  if (scope == "parens") {
+    transformer <- parens_transformer(files)
+  }
+
   changed <- transform_lines(files, transformer)
 
   if (is_roxygen_field_markdown()) {
@@ -16,7 +20,7 @@ transform_files <- function(files, scope) {
 
   ui_todo("Review the changes carefully")
   ui_todo("Commit the changes to version control")
-  if (scope != "full") {
+  if (!(scope %in% c("full", "parens"))) {
     ui_todo("Run {ui_code('roxygen2md::roxygen2md()')} with a stricter {ui_code('scope')} argument")
   }
 
