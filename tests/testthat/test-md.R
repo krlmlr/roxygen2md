@@ -8,10 +8,32 @@ test_that("add_roxygen_field() adds a missing Roxygen field", {
   })
   writeLines("Package: pkg", "DESCRIPTION")
   rlang::local_options(usethis.quiet = FALSE)
+  local_mocked_bindings(has_roxygen2_config = function() FALSE)
 
   expect_message(add_roxygen_field(), "Updated")
 
   expect_equal(unname(desc::desc_get("Roxygen")), "list(markdown = TRUE)")
+  expect_true(is.na(desc::desc_get("Config/roxygen2/markdown")))
+  expect_silent(add_roxygen_field())
+})
+
+test_that("add_roxygen_field() adds a missing Config/roxygen2/markdown field with roxygen2 8", {
+  dir <- tempfile()
+  dir.create(dir)
+  old <- setwd(dir)
+  on.exit({
+    setwd(old)
+    unlink(dir, recursive = TRUE)
+  })
+  writeLines("Package: pkg", "DESCRIPTION")
+  rlang::local_options(usethis.quiet = FALSE)
+  local_mocked_bindings(has_roxygen2_config = function() TRUE)
+
+  expect_message(add_roxygen_field(), "Updated")
+
+  expect_equal(unname(desc::desc_get("Config/roxygen2/markdown")), "TRUE")
+  expect_true(is.na(desc::desc_get("Roxygen")))
+  expect_silent(add_roxygen_field())
 })
 
 test_that("add_roxygen_field() keeps a field with Markdown enabled", {
@@ -43,12 +65,20 @@ test_that("add_roxygen_field() asks to update a field without Markdown", {
   before <- readLines("DESCRIPTION")
   rlang::local_options(usethis.quiet = FALSE)
 
+  local_mocked_bindings(has_roxygen2_config = function() FALSE)
   expect_message(
     add_roxygen_field(),
-    "to include `list(markdown = TRUE)`. Current value:",
+    "Update the 'Roxygen' field in 'DESCRIPTION' to include `list(markdown = TRUE)`",
     fixed = TRUE
   )
+  expect_equal(readLines("DESCRIPTION"), before)
 
+  local_mocked_bindings(has_roxygen2_config = function() TRUE)
+  expect_message(
+    add_roxygen_field(),
+    "Add `Config/roxygen2/markdown: TRUE` to 'DESCRIPTION'",
+    fixed = TRUE
+  )
   expect_equal(readLines("DESCRIPTION"), before)
 })
 

@@ -2,11 +2,11 @@
 #'
 #' Performs various substitutions in all `.R` files in a package to make use of the Markdown functionality in `roxygen2`.
 #' This function is designed for interactive use, see [markdownify()] for details on the transformations.
-#' Also attempts to enable Markdown support in `roxygen2` by adding the `Roxygen` field to `DESCRIPTION`,
-#' unless it is enabled already.
-#' With roxygen2 8.0.0 and later, the `Config/roxygen2/markdown` field can enable it too,
-#' and takes precedence over the `Roxygen` field if present.
-#' Older versions of roxygen2 ignore that field.
+#' Also attempts to enable Markdown support in `roxygen2`, unless it is enabled already:
+#' with roxygen2 8.0.0 and later, by adding the `Config/roxygen2/markdown` field to `DESCRIPTION`,
+#' with older versions, which ignore that field, by adding the `Roxygen` field.
+#' If `DESCRIPTION` already has a field that doesn't enable Markdown, you are told what to change.
+#' `Config/roxygen2/markdown` takes precedence over the `Roxygen` field.
 #' Carefully examine the results after running this function!
 #'
 #' @param scope The scope of transformations:
@@ -82,10 +82,18 @@ add_roxygen_field <- function() {
     return(invisible())
   }
 
+  # A broken `Roxygen` field gets the old advice, the new field would not help
+  use_config <- has_roxygen2_config() && is_valid_roxygen_field(roxygen_field)
   roxygen_field_new <- "list(markdown = TRUE)"
   if (is.na(roxygen_field)) {
-    desc::desc_set("Roxygen" = roxygen_field_new)
+    if (use_config) {
+      desc::desc_set("Config/roxygen2/markdown" = "TRUE")
+    } else {
+      desc::desc_set("Roxygen" = roxygen_field_new)
+    }
     ui_done("Updated {ui_path('DESCRIPTION')}")
+  } else if (use_config) {
+    ui_todo("Add {ui_code('Config/roxygen2/markdown: TRUE')} to {ui_path('DESCRIPTION')}. Current value of the {ui_value('Roxygen')} field: {ui_code(roxygen_field)}")
   } else {
     ui_todo("Update the {ui_value('Roxygen')} field in {ui_path('DESCRIPTION')} to include {ui_code(roxygen_field_new)}. Current value: {ui_code(roxygen_field)}")
   }
