@@ -3,7 +3,16 @@
 # Unlike the other rules, this one cannot be expressed as a regular expression:
 # lists nest, and their items span several lines.
 # The text is scanned for balanced braces instead.
-# A list is converted as a whole or not at all.
+#
+# A list is converted as a whole or not at all,
+# and it is left alone whenever roxygen2 could read the result differently from the original.
+# Most of the code below decides that, the rendering itself is short:
+#
+# - `convert_lists_one()` splits the text into runs of lines with the same comment prefix.
+# - `mask_code()` hides what is not Rd, so that only real markup and real braces are found.
+# - `split_at_lists()` finds the lists and asks `is_list_convertible()` about their surroundings.
+# - `render_list()` and `render_item()` write the Markdown, and call `split_at_lists()` for nested lists.
+# - `assemble_lines()` puts the rendered lists back between the text around them.
 
 convert_lists <- function(text) {
   vapply(text, convert_lists_one, character(1), USE.NAMES = FALSE)
@@ -18,51 +27,77 @@ rd_list_rx <- function() {
   "\\\\(itemize|enumerate)\\{"
 }
 
+roxy_prefix_rx <- function() {
+  "^[ \t]*#+'"
+}
+
+fence_rx <- function() {
+  "^[ \t]*(`{3,}|~{3,})"
+}
+
+# Is the line the first line of a roxygen tag?
+is_tag_line <- function(line) {
+  grepl("^[ \t]*@[A-Za-z]", line)
+}
+
+# Replaces everything but whitespace, so that positions and line breaks stay the same
+mask_chars <- function(text) {
+  gsub("[^ \t]", "x", text)
+}
+
 convert_lists_one <- function(text) {
   if (!has_rd_list(text) || !validUTF8(text)) {
     return(text)
   }
 
-  # Windows line endings are restored if something was converted and all line endings were such,
-  # mixed line endings become Unix line endings.
   if (grepl("\r\n", text, fixed = TRUE)) {
-    unix_text <- gsub("\r\n", "\n", text, fixed = TRUE)
-    if (grepl("\r", unix_text, fixed = TRUE)) {
-      return(text)
-    }
-    new_text <- convert_lists_one(unix_text)
-    if (identical(new_text, unix_text)) {
-      return(text)
-    }
-    if (grepl("(^|[^\r])\n", text)) {
-      return(new_text)
-    }
-    return(gsub("\n", "\r\n", new_text, fixed = TRUE))
+    return(convert_lists_crlf(text))
   }
 
   # Roxygen comments are converted per run of lines that share the same prefix,
   # the prefix is taken off before the conversion and put back afterwards.
   lines <- split_lines(text)
-  prefix <- regmatches(lines, regexpr("^[ \t]*#+'", lines))
-  has_prefix <- grepl("^[ \t]*#+'", lines)
-  all_prefix <- rep("", length(lines))
-  all_prefix[has_prefix] <- prefix
-  content <- substr(lines, nchar(all_prefix) + 1L, nchar(lines))
+  has_prefix <- grepl(roxy_prefix_rx(), lines)
+  prefix <- rep("", length(lines))
+  prefix[has_prefix] <- regmatches(lines, regexpr(roxy_prefix_rx(), lines))
+  content <- substr(lines, nchar(prefix) + 1L, nchar(lines))
 
-  runs <- rle(all_prefix)
-  ends <- cumsum(runs$lengths)
-  starts <- ends - runs$lengths + 1L
+  runs <- rle(prefix)
+  run_ends <- cumsum(runs$lengths)
+  run_starts <- run_ends - runs$lengths + 1L
 
-  new_lines <- map(seq_along(ends), function(i) {
-    idx <- seq.int(starts[[i]], ends[[i]])
-    new_content <- convert_lists_in_lines(content[idx], roxy = (runs$values[[i]] != ""))
+  new_lines <- map(seq_along(run_ends), function(i) {
+    idx <- seq.int(run_starts[[i]], run_ends[[i]])
+    run_prefix <- runs$values[[i]]
+    new_content <- convert_lists_in_lines(content[idx], roxy = (run_prefix != ""))
     if (is.null(new_content)) {
       return(lines[idx])
     }
-    paste0(runs$values[[i]], new_content)
+    paste0(run_prefix, new_content)
   })
 
   paste(unlist(new_lines), collapse = "\n")
+}
+
+# Windows line endings are restored if something was converted and all line endings were such,
+# mixed line endings become Unix line endings.
+# A carriage return anywhere else is not understood, the text is left unchanged.
+convert_lists_crlf <- function(text) {
+  unix_text <- gsub("\r\n", "\n", text, fixed = TRUE)
+  if (grepl("\r", unix_text, fixed = TRUE)) {
+    return(text)
+  }
+
+  new_text <- convert_lists_one(unix_text)
+  if (identical(new_text, unix_text)) {
+    return(text)
+  }
+
+  has_unix_ending <- grepl("(^|[^\r])\n", text)
+  if (has_unix_ending) {
+    return(new_text)
+  }
+  gsub("\n", "\r\n", new_text, fixed = TRUE)
 }
 
 # Returns `NULL` if nothing was converted
@@ -76,7 +111,7 @@ convert_lists_in_lines <- function(lines, roxy) {
     return(NULL)
   }
 
-  parts <- split_at_lists(text, mask_code(lines), roxy = roxy)
+  parts <- split_at_lists(text, mask_code(lines), top_level = TRUE, roxy = roxy)
   if (!parts$converted) {
     return(NULL)
   }
@@ -89,52 +124,50 @@ convert_lists_in_lines <- function(lines, roxy) {
 # Returns the text with all characters in code replaced by `x`, whitespace is kept.
 # All positions are found in this mask and applied to the text.
 mask_code <- function(lines) {
-  is_tag <- grepl("^[ \t]*@[A-Za-z]", lines)
-  is_examples_tag <- grepl("^[ \t]*@(examples|examplesIf|usage|rawRd|evalRd|eval)([ \t]|$)", lines)
+  is_tag <- is_tag_line(lines)
   section <- cumsum(is_tag)
-  in_examples <- c(FALSE, is_examples_tag[is_tag])[section + 1L] & !is_tag
-
-  # A fence is closed by a fence of the same character that is at least as long,
-  # and at the latest by the next tag.
-  in_fence <- logical(length(lines))
+  # The last line of the section of each line
   section_end <- cumsum(rle(section)$lengths)[section - section[[1]] + 1L]
-  fence <- regmatches(lines, regexpr("^[ \t]*(`{3,}|~{3,})", lines))
-  fence <- sub("^[ \t]*", "", fence)
-  fence_lines <- which(grepl("^[ \t]*(`{3,}|~{3,})", lines))
-  open <- 0L
-  for (i in seq_along(fence_lines)) {
-    line <- fence_lines[[i]]
-    if (in_examples[[line]]) {
-      next
+
+  is_code_tag <- grepl("^[ \t]*@(examples|examplesIf|usage|rawRd|evalRd|eval)([ \t]|$)", lines)
+  in_code_section <- c(FALSE, is_code_tag[is_tag])[section + 1L] & !is_tag
+
+  # A fence is closed by a fence of the same character that is at least as long and has no text after it,
+  # and at the latest by the next tag.
+  is_fence <- grepl(fence_rx(), lines) & !in_code_section
+  fence <- character(length(lines))
+  fence[is_fence] <- sub("^[ \t]*", "", regmatches(lines[is_fence], regexpr(fence_rx(), lines[is_fence])))
+  can_close <- grepl("^[ \t]*[`~]+[ \t]*$", lines)
+
+  in_fence <- logical(length(lines))
+  for (section_fences in split(which(is_fence), section[is_fence])) {
+    opening <- 0L
+    for (line in section_fences) {
+      if (opening == 0L) {
+        opening <- line
+      } else if (startsWith(fence[[line]], fence[[opening]]) && can_close[[line]]) {
+        in_fence[opening:line] <- TRUE
+        opening <- 0L
+      }
     }
-    if (open > 0L && section[[fence_lines[[open]]]] != section[[line]]) {
-      in_fence[fence_lines[[open]]:section_end[[fence_lines[[open]]]]] <- TRUE
-      open <- 0L
+    if (opening > 0L) {
+      in_fence[opening:section_end[[opening]]] <- TRUE
     }
-    if (open == 0L) {
-      open <- i
-    } else if (startsWith(fence[[i]], fence[[open]]) && grepl("^[ \t]*[`~]+[ \t]*$", lines[[line]])) {
-      in_fence[fence_lines[[open]]:line] <- TRUE
-      open <- 0L
-    }
-  }
-  if (open > 0L) {
-    in_fence[fence_lines[[open]]:section_end[[fence_lines[[open]]]]] <- TRUE
   }
 
   # Code can start on the line of the tag
-  tag <- regmatches(lines[is_examples_tag], regexpr("^[ \t]*@[A-Za-z]+", lines[is_examples_tag]))
-  rest <- substr(lines[is_examples_tag], nchar(tag) + 1L, nchar(lines[is_examples_tag]))
-  lines[is_examples_tag] <- paste0(tag, gsub("[^ \t]", "x", rest))
+  tag <- regmatches(lines[is_code_tag], regexpr("^[ \t]*@[A-Za-z]+", lines[is_code_tag]))
+  after_tag <- substr(lines[is_code_tag], nchar(tag) + 1L, nchar(lines[is_code_tag]))
+  lines[is_code_tag] <- paste0(tag, mask_chars(after_tag))
 
-  code <- in_examples | in_fence
-  lines[code] <- gsub("[^ \t]", "x", lines[code])
-  code <- code | is_examples_tag
+  is_code <- in_code_section | in_fence
+  lines[is_code] <- mask_chars(lines[is_code])
 
-  span <- which(!code & grepl("`", lines, fixed = TRUE))
-  if (length(span) > 0) {
-    match <- gregexpr("(?<!`)(`+)(?!`).*?(?<!`)\\1(?!`)", lines[span], perl = TRUE)
-    regmatches(lines[span], match) <- map(regmatches(lines[span], match), function(x) gsub("[^ \t]", "x", x))
+  # Code spans, only those that start and end on the same line
+  has_span <- which(!is_code & !is_code_tag & grepl("`", lines, fixed = TRUE))
+  if (length(has_span) > 0) {
+    spans <- gregexpr("(?<!`)(`+)(?!`).*?(?<!`)\\1(?!`)", lines[has_span], perl = TRUE)
+    regmatches(lines[has_span], spans) <- map(regmatches(lines[has_span], spans), mask_chars)
   }
 
   paste(lines, collapse = "\n")
@@ -143,14 +176,15 @@ mask_code <- function(lines) {
 # Finds the lists at brace depth zero in `text` and renders them.
 #
 # `mask` is `text` after `mask_code()`.
-# `indent` is the indentation of the lists, `NULL` to derive it from the text.
-# `roxy` and `no_blank` say if the text is a roxygen comment,
-# and if blank lines must not be added, `NULL` to derive the latter from the text.
+# At the top level, `text` is a run of lines, and `roxy` says if they are from a roxygen comment.
+# The indentation of each list, and if it is in the title or the description, then follow from the text.
+# Below the top level, `text` is the text of an item, and `indent` and `in_intro` are those of its lists.
+#
 # Returns the pieces of the text, alternating between character strings (unchanged text)
 # and lists with components `lines` and `indent` (a rendered list),
 # and two flags: `converted` if at least one list was rendered,
 # and `leftover` if at least one list was left alone.
-split_at_lists <- function(text, mask, indent = NULL, roxy = FALSE, no_blank = NULL) {
+split_at_lists <- function(text, mask, top_level, roxy = FALSE, indent = NULL, in_intro = FALSE) {
   unchanged <- list(pieces = list(text), converted = FALSE, leftover = TRUE)
 
   braces <- scan_braces(mask)
@@ -159,113 +193,186 @@ split_at_lists <- function(text, mask, indent = NULL, roxy = FALSE, no_blank = N
     return(unchanged)
   }
 
-  match <- gregexpr(rd_list_rx(), mask)[[1]]
-  starts <- as.integer(match)
-  lengths <- attr(match, "match.length")
-  if (starts[[1]] < 0L) {
+  found <- gregexpr(rd_list_rx(), mask)[[1]]
+  list_starts <- as.integer(found)
+  macro_widths <- attr(found, "match.length")
+  if (list_starts[[1]] < 0L) {
     unchanged$leftover <- FALSE
     return(unchanged)
   }
 
   lines <- get_line_info(text, mask, roxy)
-  n <- nchar(text)
 
   pieces <- list()
   converted <- FALSE
   leftover <- FALSE
-  pos <- 1L
-  skip <- 1L
+  # The text up to `text_start` is in `pieces`, the lists up to `search_start` have been dealt with
+  text_start <- 1L
+  search_start <- 1L
   # Kind and marker of the last rendered list
   last_ordered <- NA
   last_alternate <- FALSE
 
-  for (i in seq_along(starts)) {
-    start <- starts[[i]]
-    if (start < skip || braces$escaped[[start]]) {
+  for (i in seq_along(list_starts)) {
+    list_start <- list_starts[[i]]
+    if (list_start < search_start || braces$escaped[[list_start]]) {
       next
     }
 
-    open <- start + lengths[[i]] - 1L
-    close <- NA_integer_
-    if (braces$depth[[start]] == 0L) {
-      close <- find_closing_brace(braces, open)
+    brace_open <- list_start + macro_widths[[i]] - 1L
+    brace_close <- NA_integer_
+    if (braces$depth[[list_start]] == 0L) {
+      brace_close <- braces$partner[[brace_open]]
     }
-    if (is.na(close)) {
+    if (is.na(brace_close)) {
       leftover <- TRUE
       next
     }
     # Lists inside a list that is left alone are left alone too
-    skip <- close + 1L
+    search_start <- brace_close + 1L
 
-    line <- findInterval(start, lines$start)
-    last_line <- findInterval(close, lines$start)
-    after <- c(substr(text, close + 1L, lines$end[[last_line]]), lines$text[-seq_len(last_line)])
+    line <- findInterval(list_start, lines$start)
+    last_line <- findInterval(brace_close, lines$start)
+    starts_its_line <- is_blank(substr(text, lines$start[[line]], list_start - 1L))
+    # The text after the list, starting with the remainder of its last line
+    after <- c(substr(text, brace_close + 1L, lines$end[[last_line]]), lines$text[-seq_len(last_line)])
 
-    list_indent <- indent %||% lines$list_indent[[line]]
-    # roxygen2 treats the first line of a tag apart from the others: it takes off its indentation,
-    # and that of the other lines only as far as all of them share it, blank lines included.
-    # A list that opens a tag is therefore only safe right after the prefix.
-    opens_tag <- roxy && lines$opens_tag[[line]] && is_blank(substr(text, lines$start[[line]], start - 1L))
-    if (opens_tag) {
-      list_indent <- " "
+    list_indent <- indent
+    list_in_intro <- in_intro
+    opens_tag <- FALSE
+    if (top_level) {
+      list_indent <- lines$list_indent[[line]]
+      list_in_intro <- roxy && lines$in_intro[[line]]
+      # roxygen2 treats the first line of a tag apart from the others: it takes off its indentation,
+      # and that of the other lines only as far as all of them share it, blank lines included.
+      # A list that opens a tag is therefore only safe right after the prefix.
+      opens_tag <- roxy && lines$opens_tag[[line]] && starts_its_line
+      if (opens_tag) {
+        list_indent <- " "
+      }
     }
-    list_no_blank <- no_blank %||% (roxy && lines$intro_head[[line]])
 
-    # A Markdown list next to the list would be merged with it,
-    # other Markdown blocks after the list could change its meaning.
-    # Text after the list that is indented like the text of an item would become part of the last item,
-    # text after the list on the same line is safe because it is moved to the indentation of the list.
-    # After a blank line, only a list is a problem.
-    next_line <- which(!is_blank(after))[1]
-    next_text <- after[next_line]
-    # Text before the list that is code in Markdown is not the place for a list,
-    # unless it is inside braces and therefore not text of its own.
-    too_deep <- (!opens_tag && lines$list_too_deep[[line]]) ||
-      (lines$previous_too_deep[[line]] && braces$depth[[lines$start[[lines$previous[[line]]]]]] == 0L)
-    ok <-
-      !(is.null(indent) && too_deep) &&
-      !lines$after_md_item[[line]] &&
-      !any(if (isTRUE(next_line > 2L)) is_md_item(next_text) else is_md_block(next_text), na.rm = TRUE) &&
-      !(list_no_blank && is.null(no_blank) && needs_separator(after)) &&
-      # A blank line in the title or the description ends it, in a list as anywhere else
-      !(list_no_blank && grepl("\n[ \t]*\n", substr(text, open, close)))
+    # Text inside braces is not a paragraph of its own
+    previous <- lines$previous[[line]]
+    previous_in_braces <- previous > 0L && braces$depth[[lines$start[[previous]]]] > 0L
 
-    if (ok && is.null(indent) && is_blank(after[[1]]) && !is.na(next_text) && !grepl("^[ \t]*@[A-Za-z]", next_text)) {
-      ok <- indent_width(line_indent(next_text)) - indent_width(list_indent) < 2L
-    }
+    convertible <- is_list_convertible(
+      lines,
+      line,
+      after,
+      list_indent = list_indent,
+      in_intro = list_in_intro,
+      has_blank_line = grepl("\n[ \t]*\n", substr(text, brace_open, brace_close)),
+      top_level = top_level,
+      opens_tag = opens_tag,
+      previous_in_braces = previous_in_braces
+    )
 
     # Two lists of the same kind that follow each other would be one list in Markdown,
     # a different marker keeps them apart.
-    ordered <- (lengths[[i]] == nchar("\\enumerate{"))
-    alternate <- identical(ordered, last_ordered) && !last_alternate && is_blank(substr(text, pos, start - 1L))
+    ordered <- (macro_widths[[i]] == nchar("\\enumerate{"))
+    follows_last_list <- is_blank(substr(text, text_start, list_start - 1L))
+    alternate <- identical(ordered, last_ordered) && !last_alternate && follows_last_list
 
     rendered <- NULL
-    if (ok) {
+    if (convertible) {
       rendered <- render_list(
-        substr(text, open + 1L, close - 1L),
-        substr(mask, open + 1L, close - 1L),
+        substr(text, brace_open + 1L, brace_close - 1L),
+        substr(mask, brace_open + 1L, brace_close - 1L),
         ordered,
         alternate,
         list_indent,
-        list_no_blank
+        list_in_intro
       )
     }
 
     if (is.null(rendered)) {
       leftover <- TRUE
     } else {
-      pieces[[length(pieces) + 1L]] <- substr(text, pos, start - 1L)
+      pieces[[length(pieces) + 1L]] <- substr(text, text_start, list_start - 1L)
       pieces[[length(pieces) + 1L]] <- list(lines = rendered, indent = list_indent)
       converted <- TRUE
-      pos <- close + 1L
+      text_start <- brace_close + 1L
       last_ordered <- ordered
       last_alternate <- alternate
     }
   }
 
-  pieces[[length(pieces) + 1L]] <- substr(text, pos, n)
+  pieces[[length(pieces) + 1L]] <- substr(text, text_start, nchar(text))
 
   list(pieces = pieces, converted = converted, leftover = leftover)
+}
+
+# Can the list that starts on `line` be converted where it is?
+# This looks at the surroundings of the list only, `render_list()` looks at its items.
+#
+# `lines` is from `get_line_info()`, `after` is the text after the list by line,
+# starting with the remainder of the last line of the list.
+is_list_convertible <- function(
+  lines,
+  line,
+  after,
+  list_indent,
+  in_intro,
+  has_blank_line,
+  top_level,
+  opens_tag,
+  previous_in_braces
+) {
+  next_line <- which(!is_blank(after))[1]
+  next_text <- after[next_line]
+  has_next_text <- !is.na(next_text)
+  next_text_on_same_line <- has_next_text && next_line == 1L
+  blank_line_before_next_text <- has_next_text && next_line > 2L
+
+  # A Markdown list before the list would take it in, or be continued by it
+  follows_md_list <- lines$after_md_item[[line]]
+  if (follows_md_list) {
+    return(FALSE)
+  }
+
+  # A Markdown block right after the list could change its meaning or be changed by it.
+  # After a blank line, only another list is a problem.
+  if (blank_line_before_next_text) {
+    md_block_follows <- is_md_item(next_text)
+  } else {
+    md_block_follows <- has_next_text && is_md_block(next_text)
+  }
+  if (md_block_follows) {
+    return(FALSE)
+  }
+
+  # A blank line in the title or the description ends it, in a list as anywhere else,
+  # so none can be kept and none can be added
+  if (in_intro && has_blank_line) {
+    return(FALSE)
+  }
+  if (in_intro && top_level && needs_separator(after)) {
+    return(FALSE)
+  }
+
+  if (!top_level) {
+    # The remaining checks are about the indentation, which `render_item()` sets for nested lists
+    return(TRUE)
+  }
+
+  # Markdown reads the list as code, or the text before it is code, which is not the place for a list
+  list_is_code <- !opens_tag && lines$list_too_deep[[line]]
+  previous_is_code <- lines$previous_too_deep[[line]] && !previous_in_braces
+  if (list_is_code || previous_is_code) {
+    return(FALSE)
+  }
+
+  # Text after the list that is indented like the text of an item would become part of the last item.
+  # Text on the last line of the list is safe because it is moved to the indentation of the list.
+  if (has_next_text && !next_text_on_same_line && !is_tag_line(next_text)) {
+    next_text_depth <- indent_width(line_indent(next_text)) - indent_width(list_indent)
+    if (next_text_depth >= 2L) {
+      return(FALSE)
+    }
+  }
+
+  TRUE
 }
 
 # What `split_at_lists()` needs to know about each line of the text, computed once:
@@ -278,13 +385,14 @@ split_at_lists <- function(text, mask, indent = NULL, roxy = FALSE, no_blank = N
 # - `list_too_deep`: if a list that starts on the line would be code in Markdown.
 # - `previous`, `previous_too_deep`: the index of the last line with text before the line, zero if none,
 #   and if that line is indented so much that it would be code in Markdown.
-# - `intro_head`: if the line is part of the title or the description of a roxygen comment,
+# - `in_intro`: if the line is part of the title or the description of a roxygen comment,
 #   which are the first two paragraphs before the first tag.
 #   A blank line added there would move the text after it to the next section.
 # - `opens_tag`: if the line is the first line with text of a roxygen tag or of the block.
 # - `after_md_item`: if the text before the line, since the last tag, has what looks like a Markdown list item.
 get_line_info <- function(text, mask, roxy) {
   lines <- split_lines(text)
+  mask_lines <- split_lines(mask)
   n <- length(lines)
   end <- cumsum(nchar(lines) + 1L) - 1L
   start <- end - nchar(lines) + 1L
@@ -292,12 +400,10 @@ get_line_info <- function(text, mask, roxy) {
   filled <- !is_blank(lines)
   indent <- line_indent(lines)
 
-  # Index of the last line with text before each line, zero if none
   previous <- c(0L, cummax(ifelse(filled, seq_len(n), 0L)))[seq_len(n)]
   previous_indent <- c("", indent)[previous + 1L]
-  too_deep <- previous > 0L & indent_width(indent) - indent_width(previous_indent) >= 4L
-
-  list_indent <- ifelse(too_deep, previous_indent, indent)
+  deeper_than_previous <- previous > 0L & indent_width(indent) - indent_width(previous_indent) >= 4L
+  list_indent <- ifelse(deeper_than_previous, previous_indent, indent)
 
   # Markdown also reads text as code that is indented by four or more columns overall.
   # The least indented line shows where the text starts.
@@ -306,29 +412,27 @@ get_line_info <- function(text, mask, roxy) {
     # roxygen2 takes one space off after the prefix, more than that is indentation
     base <- min(base, 1L)
   }
-  list_too_deep <- indent_width(list_indent) - base >= 4L
-  previous_too_deep <- previous > 0L & indent_width(previous_indent) - base >= 4L
 
-  mask_lines <- split_lines(mask)
-  is_tag <- grepl("^[ \t]*@[A-Za-z]", mask_lines)
+  is_tag <- is_tag_line(mask_lines)
+  section <- cumsum(is_tag)
   # A tag with nothing but an optional name on its line
   is_bare_tag <- grepl("^[ \t]*@[A-Za-z0-9]+([ \t]+[^ \t]+)?[ \t]*$", lines)
-  is_item <- is_md_item(mask_lines)
+  n_paragraphs <- cumsum(diff(c(FALSE, filled)) == 1L)
+
   # Items before each line, less those before the first line of its section
-  section <- cumsum(is_tag)
+  is_item <- is_md_item(mask_lines)
   n_items_before <- cumsum(is_item) - is_item
   n_items_before <- n_items_before - n_items_before[match(section, section)]
-  n_paragraphs <- cumsum(diff(c(FALSE, filled)) == 1L)
 
   list(
     text = lines,
     start = start,
     end = end,
     list_indent = list_indent,
-    list_too_deep = list_too_deep,
+    list_too_deep = indent_width(list_indent) - base >= 4L,
     previous = previous,
-    previous_too_deep = previous_too_deep,
-    intro_head = cumsum(is_tag) == 0L & n_paragraphs <= 2L,
+    previous_too_deep = previous > 0L & indent_width(previous_indent) - base >= 4L,
+    in_intro = section == 0L & n_paragraphs <= 2L,
     opens_tag = c(TRUE, is_bare_tag)[previous + 1L],
     after_md_item = n_items_before > 0L
   )
@@ -341,63 +445,62 @@ needs_separator <- function(lines) {
   if (!is_blank(lines[[1]])) {
     return(TRUE)
   }
-  length(lines) > 1 && !is_blank(lines[[2]]) && !grepl("^[ \t]*@[A-Za-z]", lines[[2]])
+  length(lines) > 1 && !is_blank(lines[[2]]) && !is_tag_line(lines[[2]])
 }
 
 # Renders the body of a list as Markdown lines, returns `NULL` if the body is not understood
-render_list <- function(body, mask, ordered, alternate, indent, no_blank) {
+render_list <- function(body, mask, ordered, alternate, indent, in_intro) {
   # A roxygen tag inside a list means that the braces match by accident
-  if (grepl("(^|\n)[ \t]*@[A-Za-z]", mask)) {
+  if (any(is_tag_line(split_lines(mask)))) {
     return(NULL)
   }
 
   braces <- scan_braces(mask)
 
-  # Changing the indentation would change text that is kept as is
-  verbatim_rx <- "\\\\(preformatted|verb|code|samp|kbd|eqn|deqn|out|dontrun|donttest|dontshow|testonly)\\{"
-  verbatim <- gregexpr(verbatim_rx, mask)[[1]]
-  for (i in which(verbatim > 0L)) {
-    open <- verbatim[[i]] + attr(verbatim, "match.length")[[i]] - 1L
-    close <- find_closing_brace(braces, open)
-    if (!is.na(close) && !braces$escaped[[verbatim[[i]]]] && grepl("\n", substr(mask, open, close), fixed = TRUE)) {
-      return(NULL)
-    }
-  }
-
-  starts <- as.integer(gregexpr("\\\\item(?![A-Za-z])", mask, perl = TRUE)[[1]])
-  starts <- starts[starts > 0L]
-  starts <- starts[!braces$escaped[starts] & braces$depth[starts] == 0L]
-
-  if (length(starts) == 0) {
-    return(NULL)
-  }
-  if (!is_blank(substr(mask, 1L, starts[[1]] - 1L))) {
+  if (has_verbatim_lines(mask, braces)) {
     return(NULL)
   }
 
-  starts <- starts + nchar("\\item")
-  ends <- c(starts[-1] - nchar("\\item") - 1L, nchar(mask))
-  out <- vector("list", length(starts))
+  item_starts <- as.integer(gregexpr("\\\\item(?![A-Za-z])", mask, perl = TRUE)[[1]])
+  item_starts <- item_starts[item_starts > 0L]
+  item_starts <- item_starts[!braces$escaped[item_starts] & braces$depth[item_starts] == 0L]
 
-  for (i in seq_along(starts)) {
-    range <- get_item_range(substr(mask, starts[[i]], ends[[i]]))
-    if (is.null(range)) {
+  if (length(item_starts) == 0) {
+    return(NULL)
+  }
+  text_before_first_item <- substr(mask, 1L, item_starts[[1]] - 1L)
+  if (!is_blank(text_before_first_item)) {
+    return(NULL)
+  }
+
+  # From after `\item` to before the next `\item`
+  from <- item_starts + nchar("\\item")
+  to <- c(item_starts[-1] - 1L, nchar(mask))
+  out <- vector("list", length(item_starts))
+
+  for (i in seq_along(item_starts)) {
+    pos <- find_item_text(substr(mask, from[[i]], to[[i]]))
+    if (is.null(pos)) {
       return(NULL)
     }
-    range <- range + starts[[i]] - 1L
+    pos <- pos + from[[i]] - 1L
+    cut_item <- function(x) {
+      paste0(substr(x, pos[["text_start"]], pos[["text_end"]]), substr(x, pos[["space_start"]], pos[["space_end"]]))
+    }
 
     if (ordered) {
       marker <- paste0(i, if (alternate) ") " else ". ")
     } else {
       marker <- if (alternate) "- " else "* "
     }
+
     lines <- render_item(
-      paste0(substr(body, range[[1]], range[[2]]), substr(body, range[[3]], range[[4]])),
-      paste0(substr(mask, range[[1]], range[[2]]), substr(mask, range[[3]], range[[4]])),
+      cut_item(body),
+      cut_item(mask),
       marker,
       indent,
-      last = (i == length(starts)),
-      no_blank = no_blank
+      last = (i == length(item_starts)),
+      in_intro = in_intro
     )
     if (is.null(lines)) {
       return(NULL)
@@ -408,36 +511,64 @@ render_list <- function(body, mask, ordered, alternate, indent, no_blank) {
   unlist(out)
 }
 
+# Is there text over several lines whose whitespace matters?
+# Changing the indentation of an item would change such text.
+has_verbatim_lines <- function(mask, braces) {
+  verbatim_rx <- "\\\\(preformatted|verb|code|samp|kbd|eqn|deqn|out|dontrun|donttest|dontshow|testonly)\\{"
+  found <- gregexpr(verbatim_rx, mask)[[1]]
+  macro_starts <- as.integer(found)
+  macro_widths <- attr(found, "match.length")
+
+  for (i in which(macro_starts > 0L)) {
+    brace_open <- macro_starts[[i]] + macro_widths[[i]] - 1L
+    brace_close <- braces$partner[[brace_open]]
+    if (is.na(brace_close) || braces$escaped[[macro_starts[[i]]]]) {
+      next
+    }
+    if (grepl("\n", substr(mask, brace_open, brace_close), fixed = TRUE)) {
+      return(TRUE)
+    }
+  }
+
+  FALSE
+}
+
 # Finds the text of an item in what follows `\item`,
 # both for `\item text` and for `\item{text}`.
 # Returns the first and the last position of the text,
 # and of the whitespace after the closing brace for `\item{text}`.
 # Returns `NULL` for everything else, in particular for `\item{term}{definition}` and `\item[label]`.
-get_item_range <- function(text) {
+find_item_text <- function(text) {
   if (startsWith(text, "[") || is_blank(text)) {
     return(NULL)
   }
 
   n <- nchar(text)
-  open <- attr(regexpr("^[ \t\n]*", text), "match.length") + 1L
-  if (substr(text, open, open) != "{") {
-    return(c(1L, n, n + 1L, n))
+  brace_open <- attr(regexpr("^[ \t\n]*", text), "match.length") + 1L
+  if (substr(text, brace_open, brace_open) != "{") {
+    return(c(text_start = 1L, text_end = n, space_start = n + 1L, space_end = n))
   }
 
-  close <- find_closing_brace(scan_braces(text), open)
-  if (is.na(close) || !is_blank(substr(text, close + 1L, n))) {
+  brace_close <- scan_braces(text)$partner[[brace_open]]
+  if (is.na(brace_close) || !is_blank(substr(text, brace_close + 1L, n))) {
     return(NULL)
   }
 
-  inner <- sub("[ \t\n]+$", "", substr(text, open + 1L, close - 1L))
+  inner <- sub("[ \t\n]+$", "", substr(text, brace_open + 1L, brace_close - 1L))
   if (inner == "") {
     return(NULL)
   }
 
-  c(open + 1L, open + nchar(inner), close + 1L, n)
+  c(
+    text_start = brace_open + 1L,
+    text_end = brace_open + nchar(inner),
+    space_start = brace_close + 1L,
+    space_end = n
+  )
 }
 
-render_item <- function(content, mask, marker, indent, last, no_blank) {
+# Renders an item as Markdown lines, returns `NULL` if Markdown would read its text differently
+render_item <- function(content, mask, marker, indent, last, in_intro) {
   # What follows the last line break belongs to the line of the next item or of the closing brace.
   # Blank lines between items are kept.
   trailing_rx <- if (last) "[ \t\n]+$" else "\n[ \t]*$"
@@ -446,21 +577,21 @@ render_item <- function(content, mask, marker, indent, last, no_blank) {
 
   child_indent <- paste0(indent, strrep(" ", nchar(marker)))
 
-  parts <- split_at_lists(content, mask, child_indent, no_blank = no_blank)
+  parts <- split_at_lists(content, mask, top_level = FALSE, indent = child_indent, in_intro = in_intro)
   if (parts$leftover) {
     return(NULL)
   }
 
   lines <- assemble_lines(parts$pieces)
-  if (no_blank && lines$separated) {
+  if (in_intro && lines$separated) {
     return(NULL)
   }
   text <- lines$text
   fixed <- lines$fixed
 
   first <- which(fixed | !is_blank(text))[[1]]
-  if (fixed[[first]]) {
-    # An item that starts with a nested list
+  starts_with_list <- fixed[[first]]
+  if (starts_with_list) {
     return(NULL)
   }
   text <- text[first:length(text)]
@@ -468,31 +599,37 @@ render_item <- function(content, mask, marker, indent, last, no_blank) {
 
   # Continuation lines are aligned with the text of the first line,
   # the indentation relative to each other is kept.
-  rest <- !fixed
-  rest[[1]] <- FALSE
-  rest_text <- sub("[ \t]+$", "", text[rest])
-  common <- common_indent(rest_text)
-  rest_text <- substr(rest_text, nchar(common) + 1L, nchar(rest_text))
+  is_continuation <- !fixed
+  is_continuation[[1]] <- FALSE
+  continuation <- sub("[ \t]+$", "", text[is_continuation])
+  common <- common_indent(continuation)
+  continuation <- substr(continuation, nchar(common) + 1L, nchar(continuation))
+  continuation_depth <- indent_width(line_indent(continuation))
   first_text <- trimws(text[[1]], whitespace = "[ \t]")
 
   # Text after a nested list that is indented like the text of its items would become part of its last item
   filled <- which(!is_blank(text))
-  after_list <- filled[-1][fixed[filled[-length(filled)]] & !fixed[filled[-1]]]
-  if (any(indent_width(line_indent(rest_text[match(after_list, which(rest))])) >= 2L)) {
+  previous_filled <- filled[-length(filled)]
+  next_filled <- filled[-1]
+  first_after_list <- next_filled[fixed[previous_filled] & !fixed[next_filled]]
+  joins_nested_list <- continuation_depth[match(first_after_list, which(is_continuation))] >= 2L
+  if (any(joins_nested_list)) {
     return(NULL)
   }
 
   # Text that would start a new block in Markdown cannot be copied
-  after_blank <- c(FALSE, is_blank(text[-length(text)]))[rest]
-  if (any(is_md_block(c(first_text, rest_text))) || any(after_blank & indent_width(line_indent(rest_text)) >= 4L)) {
+  starts_block <- is_md_block(c(first_text, continuation))
+  follows_blank_line <- c(FALSE, is_blank(text[-length(text)]))[is_continuation]
+  is_code <- follows_blank_line & continuation_depth >= 4L
+  if (any(starts_block) || any(is_code)) {
     return(NULL)
   }
 
-  rest_text <- paste0(child_indent, rest_text)
-  rest_text[is_blank(rest_text)] <- ""
+  continuation <- paste0(child_indent, continuation)
+  continuation[is_blank(continuation)] <- ""
 
   text[[1]] <- paste0(indent, marker, first_text)
-  text[rest] <- rest_text
+  text[is_continuation] <- continuation
   text
 }
 
@@ -518,7 +655,8 @@ assemble_lines <- function(pieces) {
   text <- character()
   fixed <- logical()
   separated <- FALSE
-  indent <- NULL
+  # The indentation of the list before the current piece, `NULL` if the piece before is not a list
+  list_indent <- NULL
 
   for (piece in pieces) {
     if (is.list(piece)) {
@@ -533,20 +671,21 @@ assemble_lines <- function(pieces) {
 
       text <- c(text, piece$lines)
       fixed <- c(fixed, rep(TRUE, length(piece$lines)))
-      indent <- piece$indent
+      list_indent <- piece$indent
     } else {
       new_text <- split_lines(piece)
       new_fixed <- rep(FALSE, length(new_text))
 
-      if (!is.null(indent)) {
+      if (!is.null(list_indent)) {
         separate <- needs_separator(new_text)
         separated <- separated || separate
 
+        # The remainder of the last line of the list
         if (is_blank(new_text[[1]])) {
           new_text <- new_text[-1]
           new_fixed <- new_fixed[-1]
         } else {
-          new_text[[1]] <- paste0(indent, sub("^[ \t]+", "", new_text[[1]]))
+          new_text[[1]] <- paste0(list_indent, sub("^[ \t]+", "", new_text[[1]]))
           new_fixed[[1]] <- TRUE
         }
 
@@ -558,7 +697,7 @@ assemble_lines <- function(pieces) {
 
       text <- c(text, new_text)
       fixed <- c(fixed, new_fixed)
-      indent <- NULL
+      list_indent <- NULL
     }
   }
 
@@ -604,11 +743,6 @@ scan_braces <- function(text) {
   depth <- c(0L, after)[n_special_before + 1L]
 
   list(depth = depth, escaped = escaped, partner = partner, balanced = balanced && current == 0L)
-}
-
-# Returns the position of the brace that closes the brace at `open`, or `NA`
-find_closing_brace <- function(braces, open) {
-  braces$partner[[open]]
 }
 
 # Like `strsplit()`, but keeps a trailing empty line and returns one line for an empty string
