@@ -6,7 +6,7 @@
 
 - `roxygen2md()` recognizes Markdown enabled through `Config/roxygen2/markdown` in `DESCRIPTION`, and with roxygen2 8.0.0 or later it writes that field instead of `Roxygen`.
 
-- The hint to update the `Roxygen` field in `DESCRIPTION` no longer ends in a stray brace.
+- The hint to update the `Config/roxygen2/markdown` field in `DESCRIPTION` no longer ends in a stray brace.
 
 ## Documentation
 
