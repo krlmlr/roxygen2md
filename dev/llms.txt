@@ -97,8 +97,7 @@ enumerate Rd elements in your R scripts.
 For larger existing packages, a three-stage workflow is recommended,
 using `roxygen2md(scope = "none")`, `"simple"` and `"full"` in sequence:
 
-- `"none"` only adds `list(markdown = TRUE)` to the `Roxygen` field in
-  `DESCRIPTION`
+- `"none"` only enables Markdown in `DESCRIPTION`
 - `"simple"` only converts elements like `\code{}` and `\emph{}`
 - `"full"` runs all conversions
 - `"unlink"` splits complicated `\code{}` tags with embedded `\link{}`
