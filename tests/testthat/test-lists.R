@@ -110,8 +110,7 @@ test_that("convert_lists() leaves lists unchanged that would be code in Markdown
     "#' @details\n#'     text:\n#' \\itemize{\n#'   \\item a\n#' }",
     "#' Title\n#'\n#'     text:\n#'         \\itemize{\\item a}",
     # In a roxygen comment, only one space after the prefix is not indentation
-    "#'  Title\n#'\n#'  Description:\n#'     \\itemize{\n#'       \\item a\n#'     }",
-    "#'      \\itemize{\n#'        \\item a\n#'      }"
+    "#'  Title\n#'\n#'  Description:\n#'     \\itemize{\n#'       \\item a\n#'     }"
   )
 
   expect_equal(convert_lists(input), input)
@@ -140,6 +139,101 @@ test_that("convert_lists() leaves lists unchanged that would be code in Markdown
     convert_lists("#' @param x Text:\n#'        \\itemize{\n#'          \\item a\n#'        }"),
     "#' @param x Text:\n#' * a"
   )
+})
+
+test_that("convert_lists() moves a list that opens a tag right after the prefix", {
+  # roxygen2 takes the indentation off the first line of a tag,
+  # and off the other lines only if no blank line follows
+  expect_equal(
+    convert_lists("#' @param x\n#'   \\itemize{\n#'     \\item a\n#'     \\item b\n#'   }\n#' @return y"),
+    "#' @param x\n#' * a\n#' * b\n#' @return y"
+  )
+  expect_equal(
+    convert_lists("#' @field x\n#'    \\itemize{\n#'      \\item a\n#'        more\n#'\n#'      \\item b\n#'    }\n#'\n#' After."),
+    "#' @field x\n#' * a\n#'   more\n#'\n#' * b\n#'\n#' After."
+  )
+  expect_equal(
+    convert_lists("#' @return\n#'\n#'       \\enumerate{\n#'         \\item a\n#'       }\n#' After."),
+    "#' @return\n#'\n#' 1. a\n#'\n#' After."
+  )
+  # In the title
+  expect_equal(
+    convert_lists("#'    \\itemize{\n#'      \\item a\n#'    }\n#'\n#' Description."),
+    "#' * a\n#'\n#' Description."
+  )
+  expect_equal(convert_lists("#'      \\itemize{\n#'        \\item a\n#'      }"), "#' * a")
+
+  # The text after the list would become part of the last item
+  input <- c(
+    "#' @param x\n#'   \\itemize{\n#'     \\item a\n#'     \\item b\n#'   }\n#'   After.",
+    "#' @field x\n#'   \\itemize{\n#'     \\item a\n#'   }\n#'\n#'   After.",
+    "#' @slot x\n#'    \\itemize{\\item a}\n#'    After."
+  )
+  expect_equal(convert_lists(input), input)
+
+  # Text on the line of the tag or before the list: the list does not open the tag
+  expect_equal(
+    convert_lists("#' @param x Text:\n#'   \\itemize{\n#'     \\item a\n#'   }\n#'   After."),
+    "#' @param x Text:\n#'   * a\n#'\n#'   After."
+  )
+  expect_equal(
+    convert_lists("#' @param x\n#'   Text: \\itemize{\n#'     \\item a\n#'   }"),
+    "#' @param x\n#'   Text:\n#'   * a"
+  )
+  # Without a prefix, nothing is known about tags
+  expect_equal(convert_lists("@param x\n  \\itemize{\n    \\item a\n  }"), "@param x\n  * a")
+})
+
+test_that("convert_lists() leaves lists with a blank line in the title or the description unchanged", {
+  input <- c(
+    "#' \\itemize{\n#'   \\item a\n#'\n#'   \\item b\n#' }",
+    "#' Title\n#'\n#' \\itemize{\n#'   \\item a\n#'\n#'   \\item b\n#' }\n#'\n#' @details D"
+  )
+  expect_equal(convert_lists(input), input)
+})
+
+test_that("convert_lists() leaves lists unchanged that follow a Markdown list in the same section", {
+  input <- c(
+    "#' @details\n#' * md item\n#'   continued\n#' \\itemize{\n#'   \\item a\n#' }",
+    "#' @details\n#' 1. md item\n#'\n#'    continued\n#'\n#' \\enumerate{\n#'   \\item a\n#' }",
+    "- md item\n\nText.\n\n\\itemize{\\item a}"
+  )
+  expect_equal(convert_lists(input), input)
+
+  # A tag starts a new section, and markers in code are not items
+  expect_equal(
+    convert_lists("#' @details\n#' * md item\n#' @return\n#' \\itemize{\\item a}"),
+    "#' @details\n#' * md item\n#' @return\n#' * a"
+  )
+  expect_equal(
+    convert_lists("```\n- code\n```\nText `a`\n\\itemize{\\item a}"),
+    "```\n- code\n```\nText `a`\n* a"
+  )
+})
+
+test_that("convert_lists() leaves blocks with @noMd and text that is not Markdown unchanged", {
+  input <- c(
+    "#' Title\n#'\n#' @details\n#' \\itemize{\\item a}\n#' @noMd",
+    "#' @noMd\n#' @return\n#' \\itemize{\n#'   \\item a\n#' }",
+    "#' @usage f(\\itemize{\\item a})",
+    "#' @rawRd \\itemize{\\item a}\n#' \\enumerate{\\item b}",
+    "#' @evalRd c(\n#'   \"\\itemize{\\item a}\"\n#' )",
+    "#' @eval f(\"\\itemize{\\item a}\")"
+  )
+  expect_equal(convert_lists(input), input)
+  expect_equal(markdownify(input), input)
+
+  # The braces in such text do not count, and @md does not prevent the conversion
+  expect_equal(
+    convert_lists("#' @md\n#' @usage f(\"{\")\n#' @rawRd }}\n#' @eval g(\"\\itemize{\")\n#' @details\n#' \\itemize{\\item a}"),
+    "#' @md\n#' @usage f(\"{\")\n#' @rawRd }}\n#' @eval g(\"\\itemize{\")\n#' @details\n#' * a"
+  )
+})
+
+test_that("convert_lists() leaves text in an unknown encoding unchanged without a warning", {
+  input <- c("\xfc", "\xfc \\itemize{\\item a}", "\xfc\n#' \\itemize{\n#'   \\item a\n#' }")
+  expect_no_warning(expect_identical(convert_lists(input), input))
+  expect_no_warning(expect_identical(has_rd_list(input), c(FALSE, TRUE, TRUE)))
 })
 
 test_that("convert_lists() runs after the conversion of inline markup", {

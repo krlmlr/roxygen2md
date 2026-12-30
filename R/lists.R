@@ -10,7 +10,8 @@ convert_lists <- function(text) {
 }
 
 has_rd_list <- function(text) {
-  !is.na(text) & grepl(rd_list_rx(), text)
+  # The pattern is ASCII, and matching bytes does not warn about text in an unknown encoding
+  !is.na(text) & grepl(rd_list_rx(), text, useBytes = TRUE)
 }
 
 rd_list_rx <- function() {
@@ -18,7 +19,7 @@ rd_list_rx <- function() {
 }
 
 convert_lists_one <- function(text) {
-  if (!has_rd_list(text)) {
+  if (!has_rd_list(text) || !validUTF8(text)) {
     return(text)
   }
 
@@ -70,6 +71,10 @@ convert_lists_in_lines <- function(lines, roxy) {
   if (!has_rd_list(text)) {
     return(NULL)
   }
+  # With `@noMd`, the block is not Markdown
+  if (any(grepl("^[ \t]*@noMd([ \t]|$)", lines))) {
+    return(NULL)
+  }
 
   parts <- split_at_lists(text, mask_code(lines), roxy = roxy)
   if (!parts$converted) {
@@ -79,13 +84,13 @@ convert_lists_in_lines <- function(lines, roxy) {
   split_lines(paste(assemble_lines(parts$pieces)$text, collapse = "\n"))
 }
 
-# Code is not Rd: examples, fenced code blocks, and code spans are never converted,
-# and braces in them do not count.
+# Code is not Rd: examples, usage, raw Rd, evaluated code, fenced code blocks, and code spans
+# are never converted, and braces in them do not count.
 # Returns the text with all characters in code replaced by `x`, whitespace is kept.
 # All positions are found in this mask and applied to the text.
 mask_code <- function(lines) {
   is_tag <- grepl("^[ \t]*@[A-Za-z]", lines)
-  is_examples_tag <- grepl("^[ \t]*@examples(If)?([ \t]|$)", lines)
+  is_examples_tag <- grepl("^[ \t]*@(examples|examplesIf|usage|rawRd|evalRd|eval)([ \t]|$)", lines)
   section <- cumsum(is_tag)
   in_examples <- c(FALSE, is_examples_tag[is_tag])[section + 1L] & !is_tag
 
@@ -118,7 +123,7 @@ mask_code <- function(lines) {
   }
 
   # Code can start on the line of the tag
-  tag <- regmatches(lines[is_examples_tag], regexpr("^[ \t]*@examples(If)?", lines[is_examples_tag]))
+  tag <- regmatches(lines[is_examples_tag], regexpr("^[ \t]*@[A-Za-z]+", lines[is_examples_tag]))
   rest <- substr(lines[is_examples_tag], nchar(tag) + 1L, nchar(lines[is_examples_tag]))
   lines[is_examples_tag] <- paste0(tag, gsub("[^ \t]", "x", rest))
 
@@ -197,6 +202,13 @@ split_at_lists <- function(text, mask, indent = NULL, roxy = FALSE, no_blank = N
     after <- c(substr(text, close + 1L, lines$end[[last_line]]), lines$text[-seq_len(last_line)])
 
     list_indent <- indent %||% lines$list_indent[[line]]
+    # roxygen2 treats the first line of a tag apart from the others: it takes off its indentation,
+    # and that of the other lines only as far as all of them share it, blank lines included.
+    # A list that opens a tag is therefore only safe right after the prefix.
+    opens_tag <- roxy && lines$opens_tag[[line]] && is_blank(substr(text, lines$start[[line]], start - 1L))
+    if (opens_tag) {
+      list_indent <- " "
+    }
     list_no_blank <- no_blank %||% (roxy && lines$intro_head[[line]])
 
     # A Markdown list next to the list would be merged with it,
@@ -208,13 +220,15 @@ split_at_lists <- function(text, mask, indent = NULL, roxy = FALSE, no_blank = N
     next_text <- after[next_line]
     # Text before the list that is code in Markdown is not the place for a list,
     # unless it is inside braces and therefore not text of its own.
-    too_deep <- lines$list_too_deep[[line]] ||
+    too_deep <- (!opens_tag && lines$list_too_deep[[line]]) ||
       (lines$previous_too_deep[[line]] && braces$depth[[lines$start[[lines$previous[[line]]]]]] == 0L)
     ok <-
       !(is.null(indent) && too_deep) &&
       !lines$after_md_item[[line]] &&
       !any(if (isTRUE(next_line > 2L)) is_md_item(next_text) else is_md_block(next_text), na.rm = TRUE) &&
-      !(list_no_blank && is.null(no_blank) && needs_separator(after))
+      !(list_no_blank && is.null(no_blank) && needs_separator(after)) &&
+      # A blank line in the title or the description ends it, in a list as anywhere else
+      !(list_no_blank && grepl("\n[ \t]*\n", substr(text, open, close)))
 
     if (ok && is.null(indent) && is_blank(after[[1]]) && !is.na(next_text) && !grepl("^[ \t]*@[A-Za-z]", next_text)) {
       ok <- indent_width(line_indent(next_text)) - indent_width(list_indent) < 2L
@@ -267,7 +281,8 @@ split_at_lists <- function(text, mask, indent = NULL, roxy = FALSE, no_blank = N
 # - `intro_head`: if the line is part of the title or the description of a roxygen comment,
 #   which are the first two paragraphs before the first tag.
 #   A blank line added there would move the text after it to the next section.
-# - `after_md_item`: if the text before the line ends with what looks like a Markdown list item.
+# - `opens_tag`: if the line is the first line with text of a roxygen tag or of the block.
+# - `after_md_item`: if the text before the line, since the last tag, has what looks like a Markdown list item.
 get_line_info <- function(text, mask, roxy) {
   lines <- split_lines(text)
   n <- length(lines)
@@ -294,7 +309,15 @@ get_line_info <- function(text, mask, roxy) {
   list_too_deep <- indent_width(list_indent) - base >= 4L
   previous_too_deep <- previous > 0L & indent_width(previous_indent) - base >= 4L
 
-  is_tag <- grepl("^[ \t]*@[A-Za-z]", split_lines(mask))
+  mask_lines <- split_lines(mask)
+  is_tag <- grepl("^[ \t]*@[A-Za-z]", mask_lines)
+  # A tag with nothing but an optional name on its line
+  is_bare_tag <- grepl("^[ \t]*@[A-Za-z0-9]+([ \t]+[^ \t]+)?[ \t]*$", lines)
+  is_item <- is_md_item(mask_lines)
+  # Items before each line, less those before the first line of its section
+  section <- cumsum(is_tag)
+  n_items_before <- cumsum(is_item) - is_item
+  n_items_before <- n_items_before - n_items_before[match(section, section)]
   n_paragraphs <- cumsum(diff(c(FALSE, filled)) == 1L)
 
   list(
@@ -306,7 +329,8 @@ get_line_info <- function(text, mask, roxy) {
     previous = previous,
     previous_too_deep = previous_too_deep,
     intro_head = cumsum(is_tag) == 0L & n_paragraphs <= 2L,
-    after_md_item = c(FALSE, is_md_item(lines))[previous + 1L]
+    opens_tag = c(TRUE, is_bare_tag)[previous + 1L],
+    after_md_item = n_items_before > 0L
   )
 }
 

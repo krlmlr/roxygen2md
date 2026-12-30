@@ -76,7 +76,8 @@ markdownify <- function(text, scope = c("full", "simple", "unlink", "indent", "n
     #' - `\\itemize{}` and `\\enumerate{}`, to Markdown lists.
     #'   Both `\\item text` and `\\item{text}` are understood, also in nested lists.
     #'   A list that contains anything else, such as `\\item{term}{definition}`,
-    #'   or whose braces do not match, is left unchanged, and so is `\\describe{}`.
+    #'   or whose braces do not match, or where converting could change the meaning,
+    #'   is left unchanged, and so is `\\describe{}`.
     convert_lists,
     NULL
   )
