@@ -9,8 +9,8 @@
   `DESCRIPTION`, and with roxygen2 8.0.0 or later it writes that field
   instead of `Roxygen`.
 
-- The hint to update the `Roxygen` field in `DESCRIPTION` no longer ends
-  in a stray brace.
+- The hint to update the `Config/roxygen2/markdown` field in
+  `DESCRIPTION` no longer ends in a stray brace.
 
 ### Documentation
 
@@ -26,8 +26,6 @@
   [`find_rd()`](https://roxygen2md.r-lib.org/dev/reference/find_rd.md)
   as it works: it lists every roxygen2 comment line that still contains
   Rd-like markup, whether or not the conversion covers that markup.
-
-- Help pages are generated with roxygen2 8.
 
 ## roxygen2md 1.0.1 (2024-02-18)
 
