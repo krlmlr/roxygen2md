@@ -29,22 +29,537 @@
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Changelog</h1>
-      <small>Source: <a href="https://github.com/r-lib/roxygen2md/blob/claude/release-1.0.2/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
+      <small>Source: <a href="https://github.com/r-lib/roxygen2md/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="1.0.2" id="roxygen2md-102-2027-01-07">roxygen2md 1.0.2 (2027-01-07)<a class="anchor" aria-label="anchor" href="#roxygen2md-102-2027-01-07"></a></h2>
+<h2 class="pkg-version" data-toc-text="1.0.1.9042" id="roxygen2md-1019042">roxygen2md 1.0.1.9042<a class="anchor" aria-label="anchor" href="#roxygen2md-1019042"></a></h2>
 <div class="section level3">
-<h3 id="bug-fixes-1-0-2">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-1-0-2"></a></h3>
-<ul><li><p><code><a href="../reference/roxygen2md.html">roxygen2md()</a></code> recognizes Markdown enabled through <code>Config/roxygen2/markdown</code> in <code>DESCRIPTION</code>, and with roxygen2 8.0.0 or later it writes that field instead of <code>Roxygen</code>.</p></li>
-<li><p>The hint to update the <code>Config/roxygen2/markdown</code> field in <code>DESCRIPTION</code> no longer ends in a stray brace.</p></li>
+<h3 id="features-1-0-1-9042">Features<a class="anchor" aria-label="anchor" href="#features-1-0-1-9042"></a></h3>
+<div class="section level4">
+<h4 id="ci-1-0-1-9042">ci<a class="anchor" aria-label="anchor" href="#ci-1-0-1-9042"></a></h4>
+<ul><li>
+<p>Delete a PR’s head branch once the PR is closed (<a href="https://github.com/cynkra/cynkratemplate/issues/169" class="external-link uri">https://github.com/cynkra/cynkratemplate/issues/169</a>).</p>
+<p>From <a href="https://github.com/cynkra/cynkratemplate/commit/70dc358d85e0353c36d4b9c1eb74d76a9bb1622f" class="external-link uri">https://github.com/cynkra/cynkratemplate/commit/70dc358d85e0353c36d4b9c1eb74d76a9bb1622f</a>.</p>
+<p>Co-Authored-By: Claude Sonnet 5.5 <a href="mailto:noreply@anthropic.com" class="email">noreply@anthropic.com</a> Claude-Session: <a href="https://claude.ai/code/session_01Hr1rd3asJu3Hf5g1358trq" class="external-link uri">https://claude.ai/code/session_01Hr1rd3asJu3Hf5g1358trq</a> Staged-in: <a href="https://github.com/krlmlr/roxygen2md/commit/7a341ef979fb752cd449ddf0f022ebfd2a4699fd" class="external-link uri">https://github.com/krlmlr/roxygen2md/commit/7a341ef979fb752cd449ddf0f022ebfd2a4699fd</a></p>
+</li>
 </ul></div>
-<div class="section level3">
-<h3 id="documentation-1-0-2">Documentation<a class="anchor" aria-label="anchor" href="#documentation-1-0-2"></a></h3>
-<ul><li><p>New “Goals and non-goals” section in the README: the conversion covers simple markup, a manual or AI-assisted finish is likely to be required, and <code><a href="../reference/roxygen2md.html">roxygen2md()</a></code> and <code><a href="../reference/find_rd.html">find_rd()</a></code> are meant for interactive use.</p></li>
-<li><p>The README describes <code><a href="../reference/find_rd.html">find_rd()</a></code> as it works: it lists every roxygen2 comment line that still contains Rd-like markup, whether or not the conversion covers that markup.</p></li>
+<div class="section level4">
+<h4 id="ci-1-0-1-9042-1">ci<a class="anchor" aria-label="anchor" href="#ci-1-0-1-9042-1"></a></h4>
+<ul><li>
+<p>Build the source tarball once per check run, check that file, and upload it (<a href="https://github.com/cynkra/cynkratemplate/issues/162" class="external-link uri">https://github.com/cynkra/cynkratemplate/issues/162</a>).</p>
+<p>From <a href="https://github.com/cynkra/cynkratemplate/commit/68604c08be50ce55d9323a04535c58e20ce48e2f" class="external-link uri">https://github.com/cynkra/cynkratemplate/commit/68604c08be50ce55d9323a04535c58e20ce48e2f</a>.</p>
+<p>Co-Authored-By: Claude Sonnet 5.5 <a href="mailto:noreply@anthropic.com" class="email">noreply@anthropic.com</a> Claude-Session: <a href="https://claude.ai/code/session_01Hr1rd3asJu3Hf5g1358trq" class="external-link uri">https://claude.ai/code/session_01Hr1rd3asJu3Hf5g1358trq</a> Staged-in: <a href="https://github.com/krlmlr/roxygen2md/commit/03ae88fa7ed92d918c613166c01be5db3d22cd80" class="external-link uri">https://github.com/krlmlr/roxygen2md/commit/03ae88fa7ed92d918c613166c01be5db3d22cd80</a></p>
+</li>
+</ul></div>
+<div class="section level4">
+<h4 id="ci-1-0-1-9042-2">ci<a class="anchor" aria-label="anchor" href="#ci-1-0-1-9042-2"></a></h4>
+<ul><li>
+<p>Render the README by default, with <code>false</code> to opt out (<a href="https://github.com/cynkra/cynkratemplate/issues/153" class="external-link uri">https://github.com/cynkra/cynkratemplate/issues/153</a>).</p>
+<p>From <a href="https://github.com/cynkra/cynkratemplate/commit/c2f5a4897aefe3c549aa0339dd8f2e6eb264c164" class="external-link uri">https://github.com/cynkra/cynkratemplate/commit/c2f5a4897aefe3c549aa0339dd8f2e6eb264c164</a>.</p>
+<p>Co-Authored-By: Claude Sonnet 5.5 <a href="mailto:noreply@anthropic.com" class="email">noreply@anthropic.com</a> Claude-Session: <a href="https://claude.ai/code/session_01Hr1rd3asJu3Hf5g1358trq" class="external-link uri">https://claude.ai/code/session_01Hr1rd3asJu3Hf5g1358trq</a> Staged-in: <a href="https://github.com/krlmlr/roxygen2md/commit/bfa3f64988d7c5089ddfd066cdbe46dd48b7bff3" class="external-link uri">https://github.com/krlmlr/roxygen2md/commit/bfa3f64988d7c5089ddfd066cdbe46dd48b7bff3</a></p>
+</li>
 </ul></div>
 </div>
+<div class="section level3">
+<h3 id="chore-1-0-1-9042">Chore<a class="anchor" aria-label="anchor" href="#chore-1-0-1-9042"></a></h3>
+<ul><li>
+<p>Tidy DESCRIPTION with usethis::use_tidy_description().</p>
+<p>Claude-Session: <a href="https://claude.ai/code/session_01Hr1rd66LQMzkECnwuMqg3X" class="external-link uri">https://claude.ai/code/session_01Hr1rd66LQMzkECnwuMqg3X</a></p>
+<p>Staged-in: <a href="https://github.com/krlmlr/roxygen2md/pull/15" class="external-link uri">https://github.com/krlmlr/roxygen2md/pull/15</a></p>
+</li>
+</ul></div>
+<div class="section level3">
+<h3 id="continuous-integration-1-0-1-9042">Continuous integration<a class="anchor" aria-label="anchor" href="#continuous-integration-1-0-1-9042"></a></h3>
+<ul><li>
+<p>Accept snapshots even when the package masks base functions (<a href="https://github.com/cynkra/cynkratemplate/issues/174" class="external-link uri">https://github.com/cynkra/cynkratemplate/issues/174</a>).</p>
+<p>From <a href="https://github.com/cynkra/cynkratemplate/commit/20697980d741596fe7d02d1baf9563dc96f85130" class="external-link uri">https://github.com/cynkra/cynkratemplate/commit/20697980d741596fe7d02d1baf9563dc96f85130</a>.</p>
+<p>Co-Authored-By: Claude Opus 5.5 <a href="mailto:noreply@anthropic.com" class="email">noreply@anthropic.com</a> Claude-Session: <a href="https://claude.ai/code/session_01Hr1rd3asJu3Hf5g1358trq" class="external-link uri">https://claude.ai/code/session_01Hr1rd3asJu3Hf5g1358trq</a> Staged-in: <a href="https://github.com/krlmlr/roxygen2md/commit/26ce47c73dbd4eac9bf683dc01cbc93c3efdcaa8" class="external-link uri">https://github.com/krlmlr/roxygen2md/commit/26ce47c73dbd4eac9bf683dc01cbc93c3efdcaa8</a></p>
+</li>
+<li>
+<p>Remove reverse dependencies recursively before checking (<a href="https://github.com/cynkra/cynkratemplate/issues/173" class="external-link uri">https://github.com/cynkra/cynkratemplate/issues/173</a>).</p>
+<p>From <a href="https://github.com/cynkra/cynkratemplate/commit/a97b3a52619ab1f64149ec33eb4b11ec282526e5" class="external-link uri">https://github.com/cynkra/cynkratemplate/commit/a97b3a52619ab1f64149ec33eb4b11ec282526e5</a>.</p>
+<p>Co-Authored-By: Claude Opus 5.5 <a href="mailto:noreply@anthropic.com" class="email">noreply@anthropic.com</a> Claude-Session: <a href="https://claude.ai/code/session_01Hr1rd3asJu3Hf5g1358trq" class="external-link uri">https://claude.ai/code/session_01Hr1rd3asJu3Hf5g1358trq</a> Staged-in: <a href="https://github.com/krlmlr/roxygen2md/commit/5eadab8b8cceb8ac9d4640c13a9e41c537a1bfab" class="external-link uri">https://github.com/krlmlr/roxygen2md/commit/5eadab8b8cceb8ac9d4640c13a9e41c537a1bfab</a></p>
+</li>
+<li>
+<p>Move the common actions to their latest major versions (<a href="https://github.com/cynkra/cynkratemplate/issues/171" class="external-link uri">https://github.com/cynkra/cynkratemplate/issues/171</a>).</p>
+<p>From <a href="https://github.com/cynkra/cynkratemplate/commit/57432b7ee34e2950bae656e165b26b96236a200d" class="external-link uri">https://github.com/cynkra/cynkratemplate/commit/57432b7ee34e2950bae656e165b26b96236a200d</a>.</p>
+<p>Co-Authored-By: Claude Sonnet 5.5 <a href="mailto:noreply@anthropic.com" class="email">noreply@anthropic.com</a> Claude-Session: <a href="https://claude.ai/code/session_01Hr1rd3asJu3Hf5g1358trq" class="external-link uri">https://claude.ai/code/session_01Hr1rd3asJu3Hf5g1358trq</a> Staged-in: <a href="https://github.com/krlmlr/roxygen2md/commit/606193c8d7c56c45d2e6467d896d87ec3c08162c" class="external-link uri">https://github.com/krlmlr/roxygen2md/commit/606193c8d7c56c45d2e6467d896d87ec3c08162c</a></p>
+</li>
+<li>
+<p>Call the shared tarball actions at <code>@main</code> (<a href="https://github.com/cynkra/cynkratemplate/issues/167" class="external-link uri">https://github.com/cynkra/cynkratemplate/issues/167</a>).</p>
+<p>From <a href="https://github.com/cynkra/cynkratemplate/commit/c476eb732f3b9d2dc386cacff76aecd055c6ecef" class="external-link uri">https://github.com/cynkra/cynkratemplate/commit/c476eb732f3b9d2dc386cacff76aecd055c6ecef</a>.</p>
+<p>Co-Authored-By: Claude Sonnet 5.5 <a href="mailto:noreply@anthropic.com" class="email">noreply@anthropic.com</a> Claude-Session: <a href="https://claude.ai/code/session_01Hr1rd3asJu3Hf5g1358trq" class="external-link uri">https://claude.ai/code/session_01Hr1rd3asJu3Hf5g1358trq</a> Staged-in: <a href="https://github.com/krlmlr/roxygen2md/commit/f7f59a4706040332fe3b7e328f4a13c2b921f060" class="external-link uri">https://github.com/krlmlr/roxygen2md/commit/f7f59a4706040332fe3b7e328f4a13c2b921f060</a></p>
+</li>
+<li>
+<p>Skip checks for documentation-only pull requests (<a href="https://github.com/cynkra/cynkratemplate/issues/101" class="external-link uri">https://github.com/cynkra/cynkratemplate/issues/101</a>).</p>
+<p>From <a href="https://github.com/cynkra/cynkratemplate/commit/f9a6eea8eda08c44621cd2df1ebd90f5a69cd1c8" class="external-link uri">https://github.com/cynkra/cynkratemplate/commit/f9a6eea8eda08c44621cd2df1ebd90f5a69cd1c8</a>.</p>
+<p>Co-Authored-By: Claude Sonnet 5.5 <a href="mailto:noreply@anthropic.com" class="email">noreply@anthropic.com</a> Claude-Session: <a href="https://claude.ai/code/session_01Hr1rd3asJu3Hf5g1358trq" class="external-link uri">https://claude.ai/code/session_01Hr1rd3asJu3Hf5g1358trq</a> Staged-in: <a href="https://github.com/krlmlr/roxygen2md/commit/3d35eda93a5a30b0c0b016905b5446b4b20863a0" class="external-link uri">https://github.com/krlmlr/roxygen2md/commit/3d35eda93a5a30b0c0b016905b5446b4b20863a0</a></p>
+</li>
+<li>
+<p>Check pull requests against release branches (<a href="https://github.com/cynkra/cynkratemplate/issues/163" class="external-link uri">https://github.com/cynkra/cynkratemplate/issues/163</a>).</p>
+<p>From <a href="https://github.com/cynkra/cynkratemplate/commit/f158c527768fd1218518def0d550c926d924eff4" class="external-link uri">https://github.com/cynkra/cynkratemplate/commit/f158c527768fd1218518def0d550c926d924eff4</a>.</p>
+<p>Co-Authored-By: Claude Sonnet 5.5 <a href="mailto:noreply@anthropic.com" class="email">noreply@anthropic.com</a> Claude-Session: <a href="https://claude.ai/code/session_01Hr1rd3asJu3Hf5g1358trq" class="external-link uri">https://claude.ai/code/session_01Hr1rd3asJu3Hf5g1358trq</a> Staged-in: <a href="https://github.com/krlmlr/roxygen2md/commit/e0b565e4f4e2acda0e8a9f79fd22ae52a85735d0" class="external-link uri">https://github.com/krlmlr/roxygen2md/commit/e0b565e4f4e2acda0e8a9f79fd22ae52a85735d0</a></p>
+</li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9041" id="roxygen2md-1019041">roxygen2md 1.0.1.9041<a class="anchor" aria-label="anchor" href="#roxygen2md-1019041"></a></h2>
+<div class="section level3">
+<h3 id="chore-1-0-1-9041">Chore<a class="anchor" aria-label="anchor" href="#chore-1-0-1-9041"></a></h3>
+<ul><li>
+<p>Auto-update from GitHub Actions.</p>
+<p>Run: <a href="https://github.com/r-lib/roxygen2md/actions/runs/46986777262" class="external-link uri">https://github.com/r-lib/roxygen2md/actions/runs/46986777262</a></p>
+</li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9040" id="roxygen2md-1019040">roxygen2md 1.0.1.9040<a class="anchor" aria-label="anchor" href="#roxygen2md-1019040"></a></h2>
+<div class="section level3">
+<h3 id="chore-1-0-1-9040">Chore<a class="anchor" aria-label="anchor" href="#chore-1-0-1-9040"></a></h3>
+<ul><li>
+<p>Auto-update from GitHub Actions.</p>
+<p>Run: <a href="https://github.com/r-lib/roxygen2md/actions/runs/38032688028" class="external-link uri">https://github.com/r-lib/roxygen2md/actions/runs/38032688028</a></p>
+</li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9039" id="roxygen2md-1019039">roxygen2md 1.0.1.9039<a class="anchor" aria-label="anchor" href="#roxygen2md-1019039"></a></h2>
+<div class="section level3">
+<h3 id="chore-1-0-1-9039">Chore<a class="anchor" aria-label="anchor" href="#chore-1-0-1-9039"></a></h3>
+<ul><li>
+<p>Auto-update from GitHub Actions.</p>
+<p>Run: <a href="https://github.com/r-lib/roxygen2md/actions/runs/36387626437" class="external-link uri">https://github.com/r-lib/roxygen2md/actions/runs/36387626437</a></p>
+</li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9038" id="roxygen2md-1019038">roxygen2md 1.0.1.9038<a class="anchor" aria-label="anchor" href="#roxygen2md-1019038"></a></h2>
+<div class="section level3">
+<h3 id="continuous-integration-1-0-1-9038">Continuous integration<a class="anchor" aria-label="anchor" href="#continuous-integration-1-0-1-9038"></a></h3>
+<ul><li>Run coverage checks after pkgdown push.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="uncategorized-1-0-1-9038">Uncategorized<a class="anchor" aria-label="anchor" href="#uncategorized-1-0-1-9038"></a></h3>
+<ul><li>Feat(ci): Render <code>README.md</code> and <code>index.md</code> in CI (cynkra/cynkratemplate#118).</li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9037" id="roxygen2md-1019037">roxygen2md 1.0.1.9037<a class="anchor" aria-label="anchor" href="#roxygen2md-1019037"></a></h2>
+<div class="section level3">
+<h3 id="documentation-1-0-1-9037">Documentation<a class="anchor" aria-label="anchor" href="#documentation-1-0-1-9037"></a></h3>
+<ul><li><p>Break lines at meaning boundaries (<a href="https://github.com/r-lib/roxygen2md/issues/62" class="external-link">#62</a>).</p></li>
+<li><p>Drop the branch from the coverage badge (<a href="https://github.com/r-lib/roxygen2md/issues/65" class="external-link">#65</a>).</p></li>
+<li><p>Harmonize README and pkgdown front page rendering (<a href="https://github.com/r-lib/roxygen2md/issues/59" class="external-link">#59</a>).</p></li>
+</ul></div>
+<div class="section level3">
+<h3 id="uncategorized-1-0-1-9037">Uncategorized<a class="anchor" aria-label="anchor" href="#uncategorized-1-0-1-9037"></a></h3>
+<ul><li><p>Refactor(ci): Serve the revdep scripts with the actions instead of copying them (cynkra/cynkratemplate#149).</p></li>
+<li><p>Feat(ci): Run R-hub checks on every <code>cran-*</code> push, through <code>rhub-setup</code> and <code>rhub-check</code> actions (cynkra/cynkratemplate#145).</p></li>
+<li><p>Feat(ci): Report coverage on pull requests from this repository (cynkra/cynkratemplate#146).</p></li>
+<li><p>Ci: Bound every job with <code>timeout-minutes</code> (cynkra/cynkratemplate#144).</p></li>
+<li><p>Fix(revdep2): Let a slice with no packages check nothing instead of failing (cynkra/cynkratemplate#150).</p></li>
+<li><p>Feat: Build a binary package in every check job and share it as an artifact (cynkra/cynkratemplate#141).</p></li>
+<li><p>Fix(ci): Collect the fleet’s workflow fixes after the move to central actions (cynkra/cynkratemplate#139).</p></li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9036" id="roxygen2md-1019036">roxygen2md 1.0.1.9036<a class="anchor" aria-label="anchor" href="#roxygen2md-1019036"></a></h2>
+<div class="section level3">
+<h3 id="documentation-1-0-1-9036">Documentation<a class="anchor" aria-label="anchor" href="#documentation-1-0-1-9036"></a></h3>
+<ul><li>Add “Supported By Posit” badge to roxygen2md website (<a href="https://github.com/jeroenjanssens" class="external-link">@jeroenjanssens</a>, <a href="https://github.com/r-lib/roxygen2md/issues/50" class="external-link">#50</a>).</li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9035" id="roxygen2md-1019035">roxygen2md 1.0.1.9035<a class="anchor" aria-label="anchor" href="#roxygen2md-1019035"></a></h2>
+<div class="section level3">
+<h3 id="chore-1-0-1-9035">Chore<a class="anchor" aria-label="anchor" href="#chore-1-0-1-9035"></a></h3>
+<ul><li>Remove Copilot setup steps.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="uncategorized-1-0-1-9035">Uncategorized<a class="anchor" aria-label="anchor" href="#uncategorized-1-0-1-9035"></a></h3>
+<ul><li><p>Refactor(ci): Serve the actions from this repository instead of copying them (cynkra/cynkratemplate#121).</p></li>
+<li><p>Refactor(ci): Move every script out of the workflows and into a named action (cynkra/cynkratemplate#120).</p></li>
+<li><p>Refactor(ci): Make an action of what the workflows say more than once.</p></li>
+<li><p>Refactor(ci): Move every script that could change out of the workflows.</p></li>
+<li><p>Refactor(ci): Extract the last three scripts, which only a named action can hold.</p></li>
+<li><p>Fix(ci): Keep the raw name expression out of the running job’s step list (cynkra/cynkratemplate#119).</p></li>
+<li><p>Fix(fledge): Push the bump to the default branch wherever that is allowed (cynkra/cynkratemplate#117).</p></li>
+<li><p>Fix(ci): Make a failing <code>rcc</code> run say what failed, and link to it (cynkra/cynkratemplate#115).</p></li>
+<li><p>Fix(ci): Exempt deprecation warnings from the roxygenize warning gate (cynkra/cynkratemplate#114).</p></li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9034" id="roxygen2md-1019034">roxygen2md 1.0.1.9034<a class="anchor" aria-label="anchor" href="#roxygen2md-1019034"></a></h2>
+<div class="section level3">
+<h3 id="features-1-0-1-9034">Features<a class="anchor" aria-label="anchor" href="#features-1-0-1-9034"></a></h3>
+<div class="section level4">
+<h4 id="ci-1-0-1-9034">ci<a class="anchor" aria-label="anchor" href="#ci-1-0-1-9034"></a></h4>
+<ul><li>Align the <code>revdep2</code>, <code>revdep4</code> and <code>revdepx</code> subsystems with <code>rigraph</code>.</li>
+</ul></div>
+</div>
+<div class="section level3">
+<h3 id="continuous-integration-1-0-1-9034">Continuous integration<a class="anchor" aria-label="anchor" href="#continuous-integration-1-0-1-9034"></a></h3>
+<ul><li>Survive an archived CRAN package, cache revdep compiles (<a href="https://github.com/krlmlr" class="external-link">@krlmlr</a>, <a href="https://github.com/r-lib/roxygen2md/issues/58" class="external-link">#58</a>).</li>
+</ul></div>
+<div class="section level3">
+<h3 id="uncategorized-1-0-1-9034">Uncategorized<a class="anchor" aria-label="anchor" href="#uncategorized-1-0-1-9034"></a></h3>
+<ul><li>Ci: Fail the roxygenize step on roxygen2 warnings (<a href="https://github.com/r-lib/roxygen2md/issues/111" class="external-link">#111</a>).</li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9033" id="roxygen2md-1019033">roxygen2md 1.0.1.9033<a class="anchor" aria-label="anchor" href="#roxygen2md-1019033"></a></h2>
+<div class="section level3">
+<h3 id="bug-fixes-1-0-1-9033">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-1-0-1-9033"></a></h3>
+<div class="section level4">
+<h4 id="ci-1-0-1-9033">ci<a class="anchor" aria-label="anchor" href="#ci-1-0-1-9033"></a></h4>
+<ul><li>Backport kit fixes from <code>rigraph</code>, <code>duckdb-r</code> and <code>dm</code>.</li>
+</ul></div>
+</div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9032" id="roxygen2md-1019032">roxygen2md 1.0.1.9032<a class="anchor" aria-label="anchor" href="#roxygen2md-1019032"></a></h2>
+<div class="section level3">
+<h3 id="continuous-integration-1-0-1-9032">Continuous integration<a class="anchor" aria-label="anchor" href="#continuous-integration-1-0-1-9032"></a></h3>
+<ul><li><p>Wrap the commit status update into an action.</p></li>
+<li><p>Route ccache through one-word compiler wrappers on Unix.</p></li>
+<li><p>Name every step and restore the log entry <code>setup-pandoc</code> swallows.</p></li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9031" id="roxygen2md-1019031">roxygen2md 1.0.1.9031<a class="anchor" aria-label="anchor" href="#roxygen2md-1019031"></a></h2>
+<div class="section level3">
+<h3 id="continuous-integration-1-0-1-9031">Continuous integration<a class="anchor" aria-label="anchor" href="#continuous-integration-1-0-1-9031"></a></h3>
+<ul><li>Add sharded <code>revdep2</code> workflow.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="uncategorized-1-0-1-9031">Uncategorized<a class="anchor" aria-label="anchor" href="#uncategorized-1-0-1-9031"></a></h3>
+<ul><li><p>Ci: Harden <code>workflow_run</code> workflows against untrusted pull requests (<a href="https://github.com/r-lib/roxygen2md/issues/106" class="external-link">#106</a>).</p></li>
+<li><p>Ci: Pin third-party actions to commits and let Renovate keep them pinned (<a href="https://github.com/r-lib/roxygen2md/issues/105" class="external-link">#105</a>).</p></li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9030" id="roxygen2md-1019030">roxygen2md 1.0.1.9030<a class="anchor" aria-label="anchor" href="#roxygen2md-1019030"></a></h2>
+<div class="section level3">
+<h3 id="chore-1-0-1-9030">Chore<a class="anchor" aria-label="anchor" href="#chore-1-0-1-9030"></a></h3>
+<ul><li>
+<p>Auto-update from GitHub Actions.</p>
+<p>Run: <a href="https://github.com/r-lib/roxygen2md/actions/runs/30974770859" class="external-link uri">https://github.com/r-lib/roxygen2md/actions/runs/30974770859</a></p>
+</li>
+</ul></div>
+<div class="section level3">
+<h3 id="continuous-integration-1-0-1-9030">Continuous integration<a class="anchor" aria-label="anchor" href="#continuous-integration-1-0-1-9030"></a></h3>
+<ul><li>Remove unused pr-commands workflow.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="uncategorized-1-0-1-9030">Uncategorized<a class="anchor" aria-label="anchor" href="#uncategorized-1-0-1-9030"></a></h3>
+<ul><li><p>Ci: Give every workflow and job an explicit <code>permissions</code> block (<a href="https://github.com/r-lib/roxygen2md/issues/103" class="external-link">#103</a>).</p></li>
+<li><p>Ci: Pass workflow context through the environment, not into script text (<a href="https://github.com/r-lib/roxygen2md/issues/102" class="external-link">#102</a>).</p></li>
+<li><p>Ci: Add a Windows arm64 (<code>windows-11-arm</code>) check on R-release (<a href="https://github.com/r-lib/roxygen2md/issues/99" class="external-link">#99</a>).</p></li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9029" id="roxygen2md-1019029">roxygen2md 1.0.1.9029<a class="anchor" aria-label="anchor" href="#roxygen2md-1019029"></a></h2>
+<ul><li><p>Ci: Run all smoke-test checks even when one fails (<a href="https://github.com/r-lib/roxygen2md/issues/97" class="external-link">#97</a>).</p></li>
+<li><p>Ci: Apply matrix <code>env</code> vars in the workflow, not in custom actions (<a href="https://github.com/r-lib/roxygen2md/issues/95" class="external-link">#95</a>).</p></li>
+<li><p>Ci: Link the responsible workflow run in snapshot update PRs (<a href="https://github.com/r-lib/roxygen2md/issues/96" class="external-link">#96</a>).</p></li>
+</ul></div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9028" id="roxygen2md-1019028">roxygen2md 1.0.1.9028<a class="anchor" aria-label="anchor" href="#roxygen2md-1019028"></a></h2>
+<div class="section level3">
+<h3 id="continuous-integration-1-0-1-9028">Continuous integration<a class="anchor" aria-label="anchor" href="#continuous-integration-1-0-1-9028"></a></h3>
+<ul><li>Lock down <code>format-suggest</code> egress (audit → block).</li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9027" id="roxygen2md-1019027">roxygen2md 1.0.1.9027<a class="anchor" aria-label="anchor" href="#roxygen2md-1019027"></a></h2>
+<div class="section level3">
+<h3 id="bug-fixes-1-0-1-9027">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-1-0-1-9027"></a></h3>
+<div class="section level4">
+<h4 id="ci-1-0-1-9027">ci<a class="anchor" aria-label="anchor" href="#ci-1-0-1-9027"></a></h4>
+<ul><li>Emit empty package matrix when there are no (rev)deps.</li>
+</ul></div>
+</div>
+<div class="section level3">
+<h3 id="uncategorized-1-0-1-9027">Uncategorized<a class="anchor" aria-label="anchor" href="#uncategorized-1-0-1-9027"></a></h3>
+<ul><li>Ci: Harden <code>format-suggest</code> against <code>pull_request_target</code> pwn requests (<a href="https://github.com/r-lib/roxygen2md/issues/93" class="external-link">#93</a>).</li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9026" id="roxygen2md-1019026">roxygen2md 1.0.1.9026<a class="anchor" aria-label="anchor" href="#roxygen2md-1019026"></a></h2>
+<div class="section level3">
+<h3 id="continuous-integration-1-0-1-9026">Continuous integration<a class="anchor" aria-label="anchor" href="#continuous-integration-1-0-1-9026"></a></h3>
+<ul><li><p>Run on Ubuntu 26.04.</p></li>
+<li><p>Align workflows with template.</p></li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9025" id="roxygen2md-1019025">roxygen2md 1.0.1.9025<a class="anchor" aria-label="anchor" href="#roxygen2md-1019025"></a></h2>
+<div class="section level3">
+<h3 id="continuous-integration-1-0-1-9025">Continuous integration<a class="anchor" aria-label="anchor" href="#continuous-integration-1-0-1-9025"></a></h3>
+<ul><li><p>Update ccache-action reference.</p></li>
+<li><p>Bump action version.</p></li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9024" id="roxygen2md-1019024">roxygen2md 1.0.1.9024<a class="anchor" aria-label="anchor" href="#roxygen2md-1019024"></a></h2>
+<ul><li>Ci: Unify fledge.yaml across cynkratemplate and fledge (<a href="https://github.com/r-lib/roxygen2md/issues/86" class="external-link">#86</a>).</li>
+</ul></div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9023" id="roxygen2md-1019023">roxygen2md 1.0.1.9023<a class="anchor" aria-label="anchor" href="#roxygen2md-1019023"></a></h2>
+<div class="section level3">
+<h3 id="chore-1-0-1-9023">Chore<a class="anchor" aria-label="anchor" href="#chore-1-0-1-9023"></a></h3>
+<ul><li>Add ccache to <code>.gitignore</code> and <code>.Rbuildignore</code>.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="continuous-integration-1-0-1-9023">Continuous integration<a class="anchor" aria-label="anchor" href="#continuous-integration-1-0-1-9023"></a></h3>
+<ul><li><p>Create snapshot update PR against correct branch.</p></li>
+<li><p>Add reference to <code>/apply-patch</code> workflow in commit message.</p></li>
+<li><p>Clarify rationale for not deploying on schedule.</p></li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9022" id="roxygen2md-1019022">roxygen2md 1.0.1.9022<a class="anchor" aria-label="anchor" href="#roxygen2md-1019022"></a></h2>
+<div class="section level3">
+<h3 id="continuous-integration-1-0-1-9022">Continuous integration<a class="anchor" aria-label="anchor" href="#continuous-integration-1-0-1-9022"></a></h3>
+<ul><li>Only run fledge on pushes to main.</li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9021" id="roxygen2md-1019021">roxygen2md 1.0.1.9021<a class="anchor" aria-label="anchor" href="#roxygen2md-1019021"></a></h2>
+<div class="section level3">
+<h3 id="continuous-integration-1-0-1-9021">Continuous integration<a class="anchor" aria-label="anchor" href="#continuous-integration-1-0-1-9021"></a></h3>
+<ul><li>Tweak fledge workflow and ccache action.</li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9020" id="roxygen2md-1019020">roxygen2md 1.0.1.9020<a class="anchor" aria-label="anchor" href="#roxygen2md-1019020"></a></h2>
+<div class="section level3">
+<h3 id="continuous-integration-1-0-1-9020">Continuous integration<a class="anchor" aria-label="anchor" href="#continuous-integration-1-0-1-9020"></a></h3>
+<ul><li><p>Cosmetics.</p></li>
+<li><p>Bump action versions.</p></li>
+<li><p>Install clang-format-21.</p></li>
+<li><p>Align fledge workflow.</p></li>
+<li><p>Harmonize.</p></li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9019" id="roxygen2md-1019019">roxygen2md 1.0.1.9019<a class="anchor" aria-label="anchor" href="#roxygen2md-1019019"></a></h2>
+<div class="section level3">
+<h3 id="chore-1-0-1-9019">Chore<a class="anchor" aria-label="anchor" href="#chore-1-0-1-9019"></a></h3>
+<ul><li>
+<p>Auto-update from GitHub Actions.</p>
+<p>Run: <a href="https://github.com/r-lib/roxygen2md/actions/runs/25270173379" class="external-link uri">https://github.com/r-lib/roxygen2md/actions/runs/25270173379</a></p>
+</li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9018" id="roxygen2md-1019018">roxygen2md 1.0.1.9018<a class="anchor" aria-label="anchor" href="#roxygen2md-1019018"></a></h2>
+<div class="section level3">
+<h3 id="chore-1-0-1-9018">Chore<a class="anchor" aria-label="anchor" href="#chore-1-0-1-9018"></a></h3>
+<ul><li>
+<p>Auto-update from GitHub Actions.</p>
+<p>Run: <a href="https://github.com/r-lib/roxygen2md/actions/runs/22790999033" class="external-link uri">https://github.com/r-lib/roxygen2md/actions/runs/22790999033</a></p>
+</li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9017" id="roxygen2md-1019017">roxygen2md 1.0.1.9017<a class="anchor" aria-label="anchor" href="#roxygen2md-1019017"></a></h2>
+<div class="section level3">
+<h3 id="continuous-integration-1-0-1-9017">Continuous integration<a class="anchor" aria-label="anchor" href="#continuous-integration-1-0-1-9017"></a></h3>
+<ul><li><p>Fix comment (<a href="https://github.com/r-lib/roxygen2md/issues/57" class="external-link">#57</a>).</p></li>
+<li><p>Tweaks (<a href="https://github.com/r-lib/roxygen2md/issues/56" class="external-link">#56</a>).</p></li>
+<li><p>Test all R versions on branches that start with cran- (<a href="https://github.com/r-lib/roxygen2md/issues/55" class="external-link">#55</a>).</p></li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9016" id="roxygen2md-1019016">roxygen2md 1.0.1.9016<a class="anchor" aria-label="anchor" href="#roxygen2md-1019016"></a></h2>
+<div class="section level3">
+<h3 id="continuous-integration-1-0-1-9016">Continuous integration<a class="anchor" aria-label="anchor" href="#continuous-integration-1-0-1-9016"></a></h3>
+<ul><li>Install binaries from r-universe for dev workflow (<a href="https://github.com/r-lib/roxygen2md/issues/54" class="external-link">#54</a>).</li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9015" id="roxygen2md-1019015">roxygen2md 1.0.1.9015<a class="anchor" aria-label="anchor" href="#roxygen2md-1019015"></a></h2>
+<div class="section level3">
+<h3 id="continuous-integration-1-0-1-9015">Continuous integration<a class="anchor" aria-label="anchor" href="#continuous-integration-1-0-1-9015"></a></h3>
+<ul><li>Fix reviewdog and add commenting workflow (<a href="https://github.com/r-lib/roxygen2md/issues/53" class="external-link">#53</a>).</li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9014" id="roxygen2md-1019014">roxygen2md 1.0.1.9014<a class="anchor" aria-label="anchor" href="#roxygen2md-1019014"></a></h2>
+<div class="section level3">
+<h3 id="chore-1-0-1-9014">Chore<a class="anchor" aria-label="anchor" href="#chore-1-0-1-9014"></a></h3>
+<ul><li>
+<p>Auto-update from GitHub Actions.</p>
+<p>Run: <a href="https://github.com/r-lib/roxygen2md/actions/runs/17451400696" class="external-link uri">https://github.com/r-lib/roxygen2md/actions/runs/17451400696</a></p>
+</li>
+<li>
+<p>Auto-update from GitHub Actions.</p>
+<p>Run: <a href="https://github.com/r-lib/roxygen2md/actions/runs/14636195570" class="external-link uri">https://github.com/r-lib/roxygen2md/actions/runs/14636195570</a></p>
+</li>
+</ul></div>
+<div class="section level3">
+<h3 id="continuous-integration-1-0-1-9014">Continuous integration<a class="anchor" aria-label="anchor" href="#continuous-integration-1-0-1-9014"></a></h3>
+<ul><li><p>Use workflows for fledge (<a href="https://github.com/r-lib/roxygen2md/issues/52" class="external-link">#52</a>).</p></li>
+<li><p>Sync (<a href="https://github.com/r-lib/roxygen2md/issues/51" class="external-link">#51</a>).</p></li>
+<li><p>Use reviewdog for external PRs (<a href="https://github.com/r-lib/roxygen2md/issues/49" class="external-link">#49</a>).</p></li>
+<li><p>Cleanup and fix macOS (<a href="https://github.com/r-lib/roxygen2md/issues/48" class="external-link">#48</a>).</p></li>
+<li><p>Format with air, check detritus, better handling of <code>extra-packages</code> (<a href="https://github.com/r-lib/roxygen2md/issues/47" class="external-link">#47</a>).</p></li>
+<li><p>Enhance permissions for workflow (<a href="https://github.com/r-lib/roxygen2md/issues/45" class="external-link">#45</a>).</p></li>
+<li><p>Permissions, better tests for missing suggests, lints (<a href="https://github.com/r-lib/roxygen2md/issues/44" class="external-link">#44</a>).</p></li>
+<li><p>Only fail covr builds if token is given (<a href="https://github.com/r-lib/roxygen2md/issues/43" class="external-link">#43</a>).</p></li>
+<li><p>Always use <code>_R_CHECK_FORCE_SUGGESTS_=false</code> (<a href="https://github.com/r-lib/roxygen2md/issues/42" class="external-link">#42</a>).</p></li>
+<li><p>Correct installation of xml2 (<a href="https://github.com/r-lib/roxygen2md/issues/41" class="external-link">#41</a>).</p></li>
+<li><p>Explain (<a href="https://github.com/r-lib/roxygen2md/issues/40" class="external-link">#40</a>).</p></li>
+<li><p>Add xml2 for covr, print testthat results (<a href="https://github.com/r-lib/roxygen2md/issues/39" class="external-link">#39</a>).</p></li>
+<li><p>Fix (<a href="https://github.com/r-lib/roxygen2md/issues/38" class="external-link">#38</a>).</p></li>
+<li><p>Sync (<a href="https://github.com/r-lib/roxygen2md/issues/37" class="external-link">#37</a>).</p></li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9013" id="roxygen2md-1019013">roxygen2md 1.0.1.9013<a class="anchor" aria-label="anchor" href="#roxygen2md-1019013"></a></h2>
+<div class="section level3">
+<h3 id="continuous-integration-1-0-1-9013">Continuous integration<a class="anchor" aria-label="anchor" href="#continuous-integration-1-0-1-9013"></a></h3>
+<ul><li>Avoid failure in fledge workflow if no changes (<a href="https://github.com/r-lib/roxygen2md/issues/36" class="external-link">#36</a>).</li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9012" id="roxygen2md-1019012">roxygen2md 1.0.1.9012<a class="anchor" aria-label="anchor" href="#roxygen2md-1019012"></a></h2>
+<div class="section level3">
+<h3 id="continuous-integration-1-0-1-9012">Continuous integration<a class="anchor" aria-label="anchor" href="#continuous-integration-1-0-1-9012"></a></h3>
+<ul><li>Fetch tags for fledge workflow to avoid unnecessary NEWS entries (<a href="https://github.com/r-lib/roxygen2md/issues/35" class="external-link">#35</a>).</li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9011" id="roxygen2md-1019011">roxygen2md 1.0.1.9011<a class="anchor" aria-label="anchor" href="#roxygen2md-1019011"></a></h2>
+<div class="section level3">
+<h3 id="continuous-integration-1-0-1-9011">Continuous integration<a class="anchor" aria-label="anchor" href="#continuous-integration-1-0-1-9011"></a></h3>
+<ul><li>Use larger retry count for lock-threads workflow (<a href="https://github.com/r-lib/roxygen2md/issues/34" class="external-link">#34</a>).</li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9010" id="roxygen2md-1019010">roxygen2md 1.0.1.9010<a class="anchor" aria-label="anchor" href="#roxygen2md-1019010"></a></h2>
+<div class="section level3">
+<h3 id="continuous-integration-1-0-1-9010">Continuous integration<a class="anchor" aria-label="anchor" href="#continuous-integration-1-0-1-9010"></a></h3>
+<ul><li>Ignore errors when removing pkg-config on macOS (<a href="https://github.com/r-lib/roxygen2md/issues/33" class="external-link">#33</a>).</li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9009" id="roxygen2md-1019009">roxygen2md 1.0.1.9009<a class="anchor" aria-label="anchor" href="#roxygen2md-1019009"></a></h2>
+<div class="section level3">
+<h3 id="continuous-integration-1-0-1-9009">Continuous integration<a class="anchor" aria-label="anchor" href="#continuous-integration-1-0-1-9009"></a></h3>
+<ul><li>Explicit permissions (<a href="https://github.com/r-lib/roxygen2md/issues/32" class="external-link">#32</a>).</li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9008" id="roxygen2md-1019008">roxygen2md 1.0.1.9008<a class="anchor" aria-label="anchor" href="#roxygen2md-1019008"></a></h2>
+<div class="section level3">
+<h3 id="continuous-integration-1-0-1-9008">Continuous integration<a class="anchor" aria-label="anchor" href="#continuous-integration-1-0-1-9008"></a></h3>
+<ul><li>Use styler from main branch (<a href="https://github.com/r-lib/roxygen2md/issues/31" class="external-link">#31</a>).</li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9007" id="roxygen2md-1019007">roxygen2md 1.0.1.9007<a class="anchor" aria-label="anchor" href="#roxygen2md-1019007"></a></h2>
+<div class="section level3">
+<h3 id="continuous-integration-1-0-1-9007">Continuous integration<a class="anchor" aria-label="anchor" href="#continuous-integration-1-0-1-9007"></a></h3>
+<ul><li><p>Need to install R on Ubuntu 24.04 (<a href="https://github.com/r-lib/roxygen2md/issues/30" class="external-link">#30</a>).</p></li>
+<li><p>Use Ubuntu 24.04 and styler PR (<a href="https://github.com/r-lib/roxygen2md/issues/28" class="external-link">#28</a>).</p></li>
+</ul></div>
+<div class="section level3">
+<h3 id="uncategorized-1-0-1-9007">Uncategorized<a class="anchor" aria-label="anchor" href="#uncategorized-1-0-1-9007"></a></h3>
+<ul><li>PLACEHOLDER <a href="https://github.com/r-lib/roxygen2md/pull/16" class="external-link uri">https://github.com/r-lib/roxygen2md/pull/16</a> (<a href="https://github.com/r-lib/roxygen2md/issues/16" class="external-link">#16</a>).</li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9006" id="roxygen2md-1019006">roxygen2md 1.0.1.9006<a class="anchor" aria-label="anchor" href="#roxygen2md-1019006"></a></h2>
+<div class="section level3">
+<h3 id="continuous-integration-1-0-1-9006">Continuous integration<a class="anchor" aria-label="anchor" href="#continuous-integration-1-0-1-9006"></a></h3>
+<ul><li>Correctly detect branch protection (<a href="https://github.com/r-lib/roxygen2md/issues/27" class="external-link">#27</a>).</li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9005" id="roxygen2md-1019005">roxygen2md 1.0.1.9005<a class="anchor" aria-label="anchor" href="#roxygen2md-1019005"></a></h2>
+<div class="section level3">
+<h3 id="continuous-integration-1-0-1-9005">Continuous integration<a class="anchor" aria-label="anchor" href="#continuous-integration-1-0-1-9005"></a></h3>
+<ul><li>Use stable pak (<a href="https://github.com/r-lib/roxygen2md/issues/26" class="external-link">#26</a>).</li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9004" id="roxygen2md-1019004">roxygen2md 1.0.1.9004<a class="anchor" aria-label="anchor" href="#roxygen2md-1019004"></a></h2>
+<div class="section level3">
+<h3 id="continuous-integration-1-0-1-9004">Continuous integration<a class="anchor" aria-label="anchor" href="#continuous-integration-1-0-1-9004"></a></h3>
+<ul><li>
+<p>Trigger run (<a href="https://github.com/r-lib/roxygen2md/issues/25" class="external-link">#25</a>).</p>
+<ul><li><p>ci: Trigger run</p></li>
+<li><p>ci: Latest changes</p></li>
+</ul></li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9003" id="roxygen2md-1019003">roxygen2md 1.0.1.9003<a class="anchor" aria-label="anchor" href="#roxygen2md-1019003"></a></h2>
+<div class="section level3">
+<h3 id="continuous-integration-1-0-1-9003">Continuous integration<a class="anchor" aria-label="anchor" href="#continuous-integration-1-0-1-9003"></a></h3>
+<ul><li>
+<p>Use pkgdown branch (<a href="https://github.com/r-lib/roxygen2md/issues/24" class="external-link">#24</a>).</p>
+<ul><li><p>ci: Use pkgdown branch</p></li>
+<li><p>ci: Updates from duckdb</p></li>
+<li><p>ci: Trigger run</p></li>
+</ul></li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9002" id="roxygen2md-1019002">roxygen2md 1.0.1.9002<a class="anchor" aria-label="anchor" href="#roxygen2md-1019002"></a></h2>
+<div class="section level3">
+<h3 id="continuous-integration-1-0-1-9002">Continuous integration<a class="anchor" aria-label="anchor" href="#continuous-integration-1-0-1-9002"></a></h3>
+<ul><li>
+<p>Install via R CMD INSTALL ., not pak (<a href="https://github.com/r-lib/roxygen2md/issues/23" class="external-link">#23</a>).</p>
+<ul><li><p>ci: Install via R CMD INSTALL ., not pak</p></li>
+<li><p>ci: Bump version of upload-artifact action</p></li>
+</ul></li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9001" id="roxygen2md-1019001">roxygen2md 1.0.1.9001<a class="anchor" aria-label="anchor" href="#roxygen2md-1019001"></a></h2>
+<div class="section level3">
+<h3 id="chore-1-0-1-9001">Chore<a class="anchor" aria-label="anchor" href="#chore-1-0-1-9001"></a></h3>
+<ul><li>
+<p>Auto-update from GitHub Actions.</p>
+<p>Run: <a href="https://github.com/r-lib/roxygen2md/actions/runs/10425485750" class="external-link uri">https://github.com/r-lib/roxygen2md/actions/runs/10425485750</a></p>
+</li>
+<li>
+<p>Auto-update from GitHub Actions.</p>
+<p>Run: <a href="https://github.com/r-lib/roxygen2md/actions/runs/10208520603" class="external-link uri">https://github.com/r-lib/roxygen2md/actions/runs/10208520603</a></p>
+</li>
+<li>
+<p>Auto-update from GitHub Actions.</p>
+<p>Run: <a href="https://github.com/r-lib/roxygen2md/actions/runs/9728439771" class="external-link uri">https://github.com/r-lib/roxygen2md/actions/runs/9728439771</a></p>
+</li>
+<li>
+<p>Auto-update from GitHub Actions.</p>
+<p>Run: <a href="https://github.com/r-lib/roxygen2md/actions/runs/9691616200" class="external-link uri">https://github.com/r-lib/roxygen2md/actions/runs/9691616200</a></p>
+</li>
+</ul></div>
+<div class="section level3">
+<h3 id="continuous-integration-1-0-1-9001">Continuous integration<a class="anchor" aria-label="anchor" href="#continuous-integration-1-0-1-9001"></a></h3>
+<ul><li><p>Install local package for pkgdown builds.</p></li>
+<li><p>Improve support for protected branches with fledge.</p></li>
+<li><p>Improve support for protected branches, without fledge.</p></li>
+<li><p>Sync with latest developments.</p></li>
+<li><p>Use v2 instead of master.</p></li>
+<li><p>Inline action.</p></li>
+<li><p>Use dev roxygen2 and decor.</p></li>
+<li><p>Fix on Windows, tweak lock workflow.</p></li>
+<li><p>Avoid checking bashisms on Windows.</p></li>
+<li><p>Better commit message.</p></li>
+<li><p>Bump versions, better default, consume custom matrix.</p></li>
+<li><p>Recent updates.</p></li>
+</ul></div>
+</div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.0.1.9000" id="roxygen2md-1019000">roxygen2md 1.0.1.9000<a class="anchor" aria-label="anchor" href="#roxygen2md-1019000"></a></h2>
+<ul><li>Merge branch ‘cran-1.0.1’.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.0.1" id="roxygen2md-101-2024-02-18">roxygen2md 1.0.1 (2024-02-18)<a class="anchor" aria-label="anchor" href="#roxygen2md-101-2024-02-18"></a></h2>
 <div class="section level3">
