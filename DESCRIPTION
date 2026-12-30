@@ -18,8 +18,7 @@ Imports:
     rex,
     rlang,
     tibble,
-    usethis,
-    utils
+    usethis
 Suggests: 
     roxygen2,
     rstudioapi,
