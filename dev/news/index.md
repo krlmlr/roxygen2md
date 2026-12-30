@@ -4,13 +4,19 @@
 
 ### Bug fixes
 
+- [`roxygen2md()`](https://roxygen2md.r-lib.org/dev/reference/roxygen2md.md)
+  recognizes Markdown enabled through `Config/roxygen2/markdown` in
+  `DESCRIPTION`, and with roxygen2 8.0.0 or later it writes that field
+  instead of `Roxygen`.
+
 - The hint to update the `Roxygen` field in `DESCRIPTION` no longer ends
   in a stray brace.
 
 ### Documentation
 
-- New “Goals and non-goals” section in the README: what is converted,
-  what is left to you, and that
+- New “Goals and non-goals” section in the README: the conversion covers
+  simple markup, a manual or AI-assisted finish is likely to be
+  required, and
   [`roxygen2md()`](https://roxygen2md.r-lib.org/dev/reference/roxygen2md.md)
   and
   [`find_rd()`](https://roxygen2md.r-lib.org/dev/reference/find_rd.md)
