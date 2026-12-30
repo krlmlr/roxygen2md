@@ -14,8 +14,6 @@
 
 - The README describes `find_rd()` as it works: it lists every roxygen2 comment line that still contains Rd-like markup, whether or not the conversion covers that markup.
 
-- Help pages are generated with roxygen2 8.
-
 
 # roxygen2md 1.0.1 (2024-02-18)
 
