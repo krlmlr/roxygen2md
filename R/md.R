@@ -2,7 +2,9 @@
 #'
 #' Performs various substitutions in all `.R` files in a package to make use of the Markdown functionality in `roxygen2`.
 #' This function is designed for interactive use, see [markdownify()] for details on the transformations.
-#' Also attempts to enable Markdown support in `roxygen2` by adding a field to `DESCRIPTION`.
+#' Also attempts to enable Markdown support in `roxygen2` by adding the `Roxygen` field to `DESCRIPTION`,
+#' unless the `Config/roxygen2/markdown` or `Roxygen` field enables it already.
+#' As in `roxygen2`, `Config/roxygen2/markdown` takes precedence if present.
 #' Carefully examine the results after running this function!
 #'
 #' @param scope The scope of transformations:
@@ -70,6 +72,13 @@ add_roxygen_field <- function() {
     return()
   }
 
+  # roxygen2 lets this field override `Roxygen`, adding the latter would have no effect
+  config_field <- desc::desc_get("Config/roxygen2/markdown")
+  if (!is.na(config_field)) {
+    ui_todo("Set the {ui_value('Config/roxygen2/markdown')} field in {ui_path('DESCRIPTION')} to {ui_code('TRUE')}. Current value: {ui_code(config_field)}")
+    return(invisible())
+  }
+
   roxygen_field_new <- "list(markdown = TRUE)"
   if (is.na(roxygen_field)) {
     desc::desc_set("Roxygen" = roxygen_field_new)
@@ -82,6 +91,13 @@ add_roxygen_field <- function() {
 }
 
 is_roxygen_field_markdown <- function(roxygen_field = desc::desc_get("Roxygen")) {
+  # Same precedence and parsing as roxygen2::load_options()
+  config_field <- desc::desc_get("Config/roxygen2/markdown")
+  if (!is.na(config_field)) {
+    config_values <- scan(text = config_field, what = "character", sep = ",", strip.white = TRUE, quiet = TRUE)
+    return(isTRUE(as.logical(toupper(config_values))))
+  }
+
   if (is.na(roxygen_field)) {
     return(FALSE)
   }

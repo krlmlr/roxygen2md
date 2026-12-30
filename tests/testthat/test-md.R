@@ -51,3 +51,65 @@ test_that("add_roxygen_field() asks to update a field without Markdown", {
 
   expect_equal(readLines("DESCRIPTION"), before)
 })
+
+test_that("add_roxygen_field() keeps the Config/roxygen2/markdown field", {
+  dir <- tempfile()
+  dir.create(dir)
+  old <- setwd(dir)
+  on.exit({
+    setwd(old)
+    unlink(dir, recursive = TRUE)
+  })
+  rlang::local_options(usethis.quiet = FALSE)
+
+  for (value in c("TRUE", "true")) {
+    writeLines(c("Package: pkg", paste0("Config/roxygen2/markdown: ", value)), "DESCRIPTION")
+    before <- readLines("DESCRIPTION")
+
+    expect_silent(add_roxygen_field())
+
+    expect_equal(readLines("DESCRIPTION"), before)
+  }
+})
+
+test_that("add_roxygen_field() asks to update Config/roxygen2/markdown without Markdown", {
+  dir <- tempfile()
+  dir.create(dir)
+  old <- setwd(dir)
+  on.exit({
+    setwd(old)
+    unlink(dir, recursive = TRUE)
+  })
+  rlang::local_options(usethis.quiet = FALSE)
+
+  # roxygen2 rejects "yes"
+  for (value in c("FALSE", "yes")) {
+    writeLines(c("Package: pkg", paste0("Config/roxygen2/markdown: ", value)), "DESCRIPTION")
+    before <- readLines("DESCRIPTION")
+
+    expect_message(add_roxygen_field(), "Config/roxygen2/markdown")
+
+    expect_equal(readLines("DESCRIPTION"), before)
+  }
+})
+
+test_that("add_roxygen_field() lets Config/roxygen2/markdown override the Roxygen field", {
+  dir <- tempfile()
+  dir.create(dir)
+  old <- setwd(dir)
+  on.exit({
+    setwd(old)
+    unlink(dir, recursive = TRUE)
+  })
+  rlang::local_options(usethis.quiet = FALSE)
+
+  writeLines(c("Package: pkg", "Config/roxygen2/markdown: TRUE", "Roxygen: list(markdown = FALSE)"), "DESCRIPTION")
+  before <- readLines("DESCRIPTION")
+  expect_silent(add_roxygen_field())
+  expect_equal(readLines("DESCRIPTION"), before)
+
+  writeLines(c("Package: pkg", "Config/roxygen2/markdown: FALSE", "Roxygen: list(markdown = TRUE)"), "DESCRIPTION")
+  before <- readLines("DESCRIPTION")
+  expect_message(add_roxygen_field(), "Config/roxygen2/markdown")
+  expect_equal(readLines("DESCRIPTION"), before)
+})
