@@ -25,6 +25,7 @@ test_that("add_roxygen_field() keeps a field with Markdown enabled", {
   writeLines(c("Package: pkg", "Roxygen: list(markdown = TRUE, roclets = \"rd\")"), "DESCRIPTION")
   before <- readLines("DESCRIPTION")
 
+  rlang::local_options(usethis.quiet = FALSE)
   expect_silent(add_roxygen_field())
 
   expect_equal(readLines("DESCRIPTION"), before)
