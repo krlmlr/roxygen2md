@@ -67,6 +67,7 @@ test_that("convert_lists() separates text that follows a list", {
   expect_equal(convert_lists("\\itemize{\n\\item a\n}\n\nText"), "* a\n\nText")
   expect_equal(convert_lists("\\itemize{\n\\item a\n}\n"), "* a\n")
   expect_equal(convert_lists("\\itemize{\n\\item a\n}\n@return b"), "* a\n@return b")
+  expect_equal(convert_lists("\\itemize{\n\\item a\n}\n @return b"), "* a\n @return b")
   expect_equal(
     convert_lists("\\itemize{\n\\item a\n  \\itemize{\n  \\item b\n  }\n  c\n\\item d\n}"),
     "* a\n  * b\n\n  c\n* d"
@@ -184,6 +185,78 @@ test_that("convert_lists() moves a list that opens a tag right after the prefix"
   expect_equal(convert_lists("@param x\n  \\itemize{\n    \\item a\n  }"), "@param x\n  * a")
 })
 
+test_that("convert_lists() leaves a list that opens a tag with a name unchanged if it would lose its shape", {
+  # roxygen2 takes off the indentation that all lines after the first share,
+  # which would move the nested list or the continuation line out of the item
+  input <- c(
+    "#' @param x\n#'   \\itemize{\n#'     \\item aa\n#'       \\enumerate{\n#'         \\item n1\n#'         \\item n2\n#'       }\n#'   }",
+    "#' @field z \\itemize{\n#'     \\item aa\n#'       more\n#'   }\n#' @return x",
+    "#' @slot s\n#' \\enumerate{\n#'   \\item aa\n#'   \\itemize{\\item n1}\n#' }\n#'",
+    "#' @param `a b`\n#'   \\itemize{\n#'     \\item aa\n#'       more\n#'   }"
+  )
+  expect_equal(convert_lists(input), input)
+
+  # Another line right after the prefix, or a blank line, keeps the shape
+  expect_equal(
+    convert_lists("#' @param x\n#'   \\itemize{\n#'     \\item aa\n#'       \\enumerate{\n#'         \\item n1\n#'       }\n#'     \\item bb\n#'   }"),
+    "#' @param x\n#' * aa\n#'   1. n1\n#' * bb"
+  )
+  expect_equal(
+    convert_lists("#' @field z \\itemize{\n#'     \\item aa\n#'       more\n#'   }\n#' After."),
+    "#' @field z\n#' * aa\n#'   more\n#'\n#' After."
+  )
+  expect_equal(
+    convert_lists("#' @param x\n#'   \\itemize{\n#'     \\item aa\n#'\n#'       more\n#'   }"),
+    "#' @param x\n#' * aa\n#'\n#'   more"
+  )
+  expect_equal(convert_lists("#' @param x\n#'   \\itemize{\\item aa}\n#'\n#' @return y"), "#' @param x\n#' * aa\n#'\n#' @return y")
+
+  # Other tags keep the indentation of the list
+  expect_equal(
+    convert_lists("#' @return\n#'   \\itemize{\n#'     \\item aa\n#'       more\n#'   }\n#'   After."),
+    "#' @return\n#'   * aa\n#'     more\n#'\n#'   After."
+  )
+  expect_equal(
+    convert_lists("#' @section Two words:\n#'   \\itemize{\n#'     \\item aa\n#'     \\enumerate{\\item n1}\n#'   }"),
+    "#' @section Two words:\n#'   * aa\n#'     1. n1"
+  )
+})
+
+test_that("convert_lists() never writes a list flush against the prefix", {
+  # roxygen2 takes one space off each line that has one, the list would lose its nesting
+  expect_equal(
+    convert_lists("#'@section Axis limits:\n#'\\itemize{\n#'  \\item aa\n#'  \\itemize{\n#'    \\item n1\n#'  }\n#'  \\item bb\n#'\n#'  para\n#'}\n#'@return x"),
+    "#'@section Axis limits:\n#' * aa\n#'   * n1\n#' * bb\n#'\n#'   para\n#'@return x"
+  )
+  expect_equal(convert_lists("#'Title\n#'\n#'Text:\n#'\\enumerate{\\item a}"), "#'Title\n#'\n#'Text:\n#' 1. a")
+  expect_equal(
+    convert_lists("##'@details Text: \\itemize{\\item a} more"),
+    "##'@details Text:\n##' * a\n##'\n##' more"
+  )
+
+  # Without a prefix, the text is taken as it is
+  expect_equal(convert_lists("Text:\n\\itemize{\\item a}"), "Text:\n* a")
+})
+
+test_that("convert_lists() sees tags where roxygen2 sees them", {
+  # After more than one space, `@` starts text
+  expect_equal(
+    convert_lists("#' @details\n#'   @foo is text\n#' \\itemize{\n#'   \\item a\n#'   @bar too\n#' }"),
+    "#' @details\n#'   @foo is text\n#' * a\n#'   @bar too"
+  )
+  expect_equal(
+    convert_lists("#'@examples\n#'\\itemize{\\item a}\n#'@details\n#' \\itemize{\\item b}\n#'  @examples\n#' \\itemize{\\item c}"),
+    "#'@examples\n#'\\itemize{\\item a}\n#'@details\n#' * b\n#'\n#'  @examples\n#' * c"
+  )
+
+  input <- c(
+    "#' @evalNamespace f(\"\\itemize{\\item a}\")",
+    "#' @rawNamespace \\itemize{\\item a}",
+    "#' \\itemize{\n#'   \\item a\n#' @param x b\n#' }"
+  )
+  expect_equal(convert_lists(input), input)
+})
+
 test_that("convert_lists() leaves lists with a blank line in the title or the description unchanged", {
   input <- c(
     "#' \\itemize{\n#'   \\item a\n#'\n#'   \\item b\n#' }",
@@ -196,9 +269,20 @@ test_that("convert_lists() leaves lists unchanged that follow a Markdown list in
   input <- c(
     "#' @details\n#' * md item\n#'   continued\n#' \\itemize{\n#'   \\item a\n#' }",
     "#' @details\n#' 1. md item\n#'\n#'    continued\n#'\n#' \\enumerate{\n#'   \\item a\n#' }",
-    "- md item\n\nText.\n\n\\itemize{\\item a}"
+    "- md item\n\n\\itemize{\\item a}",
+    "- md item\n\n  Text.\n\n\\itemize{\\item a}"
   )
   expect_equal(convert_lists(input), input)
+
+  # Text after a blank line that is not indented like the text of the item ends the Markdown list
+  expect_equal(
+    convert_lists("- md item\n\nText.\n\n\\itemize{\\item a}"),
+    "- md item\n\nText.\n\n* a"
+  )
+  expect_equal(
+    convert_lists("#' @details\n#' - md\n#'   more\n#'\n#' Text.\n#'\n#' More.\n#'\n#' \\enumerate{\n#'   \\item a\n#' }"),
+    "#' @details\n#' - md\n#'   more\n#'\n#' Text.\n#'\n#' More.\n#'\n#' 1. a"
+  )
 
   # A tag starts a new section, and markers in code are not items
   expect_equal(
@@ -509,7 +593,6 @@ test_that("convert_lists() leaves lists unchanged if the text after them would j
   expect_equal(markdownify(input), input)
 
   expect_equal(convert_lists("  \\itemize{\n    \\item a\n  }\n   text"), "  * a\n\n   text")
-  expect_equal(convert_lists("\\itemize{\n  \\item a\n}\n  @return b"), "* a\n  @return b")
   expect_equal(convert_lists("\\itemize{\n  \\item a\n}   text\n   more"), "* a\n\ntext\n   more")
   expect_equal(
     convert_lists("\\itemize{\n\\item{a\n  more\n  \\itemize{\\item b}\n  tail text}\n}"),
@@ -596,6 +679,21 @@ test_that("convert_lists() keeps lists apart that follow each other", {
     convert_lists("\\itemize{\\item a}\ntext\n\\itemize{\\item b}\n\\itemize{\\item{c}{d}}\n\\itemize{\\item e}"),
     "* a\n\ntext\n* b\n\n\\itemize{\\item{c}{d}}\n* e"
   )
+})
+
+test_that("convert_lists() keeps lists apart that roxygen2 joins in the details", {
+  # roxygen2 appends `@details` to the paragraphs after the description
+  expect_equal(
+    convert_lists("#' Title\n#'\n#' Description.\n#'\n#' \\itemize{\n#'   \\item a\n#' }\n#'\n#' @details\n#' \\itemize{\n#'   \\item b\n#' }"),
+    "#' Title\n#'\n#' Description.\n#'\n#' * a\n#'\n#' @details\n#' - b"
+  )
+  expect_equal(
+    convert_lists("#' @return\n#' \\itemize{\\item a}\n#' @details \\itemize{\\item b}\n#' @param x\n#' \\itemize{\\item c}"),
+    "#' @return\n#' * a\n#' @details\n#' - b\n#' @param x\n#' * c"
+  )
+
+  input <- "#' Title\n#'\n#' Description.\n#'\n#' - a\n#'\n#' @details\n#' \\itemize{\n#'   \\item b\n#' }"
+  expect_equal(convert_lists(input), input)
 })
 
 test_that("convert_lists() keeps Windows line endings", {

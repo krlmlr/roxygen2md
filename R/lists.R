@@ -13,6 +13,25 @@
 # - `split_at_lists()` finds the lists and asks `is_list_convertible()` about their surroundings.
 # - `render_list()` and `render_item()` write the Markdown, and call `split_at_lists()` for nested lists.
 # - `assemble_lines()` puts the rendered lists back between the text around them.
+#
+# The rules rest on how roxygen2 and Markdown treat indentation:
+#
+# - roxygen2 takes the prefix and one space, if there is one, off each line.
+#   A tag is only seen right after that.
+# - roxygen2 takes the indentation off the first line of the block.
+#   For a tag with a name and a description, such as `@param`, it does the same for the first line of the description,
+#   and takes off the other lines of the description what all of them share, blank lines included.
+#   The text of other tags, and of paragraphs after the first, keeps its indentation.
+# - roxygen2 splits the text before the first tag into title, description and details at blank lines.
+# - In Markdown, a line that is indented by four or more columns is code after a blank line,
+#   and part of the paragraph before it otherwise.
+#   A line that is indented by two or more columns beyond a list marker belongs to that item.
+
+# Columns of indentation from which Markdown reads text as code, or as part of the paragraph before it
+md_code_indent <- 4L
+
+# Columns of indentation beyond a list marker from which Markdown reads text as part of the item
+md_item_indent <- 2L
 
 convert_lists <- function(text) {
   vapply(text, convert_lists_one, character(1), USE.NAMES = FALSE)
@@ -36,8 +55,20 @@ fence_rx <- function() {
 }
 
 # Is the line the first line of a roxygen tag?
+# roxygen2 only sees a tag right after the prefix and the one space it takes off.
 is_tag_line <- function(line) {
-  grepl("^[ \t]*@[A-Za-z]", line)
+  grepl("^[ \t]?@[A-Za-z]", line)
+}
+
+# Is the line a tag with a name and nothing else, such as `@param x`?
+# roxygen2 reads the text of these tags differently, see `keeps_shape_in_name_tag()`.
+is_name_only_tag <- function(line) {
+  grepl("^[ \t]?@(param|field|slot|prop|describeIn|templateVar)[ \t]+(`[^`]*`|[^ \t]+)[ \t]*$", line)
+}
+
+# The indentation that is left of a line of a roxygen comment after the prefix and one space are taken off
+roxy_indent_width <- function(line) {
+  indent_width(line_indent(sub("^[ \t]", "", line)))
 }
 
 # Replaces everything but whitespace, so that positions and line breaks stay the same
@@ -107,7 +138,7 @@ convert_lists_in_lines <- function(lines, roxy) {
     return(NULL)
   }
   # With `@noMd`, the block is not Markdown
-  if (any(grepl("^[ \t]*@noMd([ \t]|$)", lines))) {
+  if (any(grepl("^[ \t]?@noMd([ \t]|$)", lines))) {
     return(NULL)
   }
 
@@ -126,10 +157,14 @@ convert_lists_in_lines <- function(lines, roxy) {
 mask_code <- function(lines) {
   is_tag <- is_tag_line(lines)
   section <- cumsum(is_tag)
-  # The last line of the section of each line
+  # The last line of the section of each line: the ends of the runs of `section`, looked up by section.
+  # `section` starts at zero if the first line is not a tag, and at one otherwise.
   section_end <- cumsum(rle(section)$lengths)[section - section[[1]] + 1L]
 
-  is_code_tag <- grepl("^[ \t]*@(examples|examplesIf|usage|rawRd|evalRd|eval)([ \t]|$)", lines)
+  is_code_tag <- grepl(
+    "^[ \t]?@(examples|examplesIf|usage|rawRd|evalRd|eval|rawNamespace|evalNamespace)([ \t]|$)",
+    lines
+  )
   in_code_section <- c(FALSE, is_code_tag[is_tag])[section + 1L] & !is_tag
 
   # A fence is closed by a fence of the same character that is at least as long and has no text after it,
@@ -156,7 +191,7 @@ mask_code <- function(lines) {
   }
 
   # Code can start on the line of the tag
-  tag <- regmatches(lines[is_code_tag], regexpr("^[ \t]*@[A-Za-z]+", lines[is_code_tag]))
+  tag <- regmatches(lines[is_code_tag], regexpr("^[ \t]?@[A-Za-z]+", lines[is_code_tag]))
   after_tag <- substr(lines[is_code_tag], nchar(tag) + 1L, nchar(lines[is_code_tag]))
   lines[is_code_tag] <- paste0(tag, mask_chars(after_tag))
 
@@ -233,21 +268,27 @@ split_at_lists <- function(text, mask, top_level, roxy = FALSE, indent = NULL, i
 
     line <- findInterval(list_start, lines$start)
     last_line <- findInterval(brace_close, lines$start)
-    starts_its_line <- is_blank(substr(text, lines$start[[line]], list_start - 1L))
+    before_on_line <- substr(text, lines$start[[line]], list_start - 1L)
     # The text after the list, starting with the remainder of its last line
     after <- c(substr(text, brace_close + 1L, lines$end[[last_line]]), lines$text[-seq_len(last_line)])
 
     list_indent <- indent
     list_in_intro <- in_intro
-    opens_tag <- FALSE
+    opens_name_tag <- FALSE
+    opens_block <- FALSE
     if (top_level) {
       list_indent <- lines$list_indent[[line]]
       list_in_intro <- roxy && lines$in_intro[[line]]
-      # roxygen2 treats the first line of a tag apart from the others: it takes off its indentation,
-      # and that of the other lines only as far as all of them share it, blank lines included.
-      # A list that opens a tag is therefore only safe right after the prefix.
-      opens_tag <- roxy && lines$opens_tag[[line]] && starts_its_line
-      if (opens_tag) {
+    }
+    if (top_level && roxy) {
+      # roxygen2 takes the indentation off the first line of the block and of the text of a tag with a name.
+      # A list there is only safe right after the prefix, and for the tag `keeps_shape_in_name_tag()` has more.
+      opens_block <- lines$previous[[line]] == 0L && is_blank(before_on_line)
+      opens_name_tag <- is_name_only_tag(before_on_line) ||
+        (lines$follows_name_only_tag[[line]] && is_blank(before_on_line))
+      # roxygen2 takes one space off each line that has one.
+      # Flush against the prefix, a list would lose its shape, as its other lines are indented.
+      if (opens_block || opens_name_tag || list_indent == "") {
         list_indent <- " "
       }
     }
@@ -264,14 +305,17 @@ split_at_lists <- function(text, mask, top_level, roxy = FALSE, indent = NULL, i
       in_intro = list_in_intro,
       has_blank_line = grepl("\n[ \t]*\n", substr(text, brace_open, brace_close)),
       top_level = top_level,
-      opens_tag = opens_tag,
+      list_moved = opens_block || opens_name_tag,
       previous_in_braces = previous_in_braces
     )
 
     # Two lists of the same kind that follow each other would be one list in Markdown,
     # a different marker keeps them apart.
     ordered <- (macro_widths[[i]] == nchar("\\enumerate{"))
-    follows_last_list <- is_blank(substr(text, text_start, list_start - 1L))
+    # roxygen2 appends `@details` to the paragraphs after the description, the tag does not keep lists apart
+    between <- substr(text, text_start, list_start - 1L)
+    between <- gsub("(^|\n)[ \t]?@details[ \t]*(\n|$)", "\n", between)
+    follows_last_list <- is_blank(between)
     alternate <- identical(ordered, last_ordered) && !last_alternate && follows_last_list
 
     rendered <- NULL
@@ -284,6 +328,10 @@ split_at_lists <- function(text, mask, top_level, roxy = FALSE, indent = NULL, i
         list_indent,
         list_in_intro
       )
+    }
+
+    if (opens_name_tag && !is.null(rendered) && !keeps_shape_in_name_tag(rendered, after)) {
+      rendered <- NULL
     }
 
     if (is.null(rendered)) {
@@ -316,13 +364,14 @@ is_list_convertible <- function(
   in_intro,
   has_blank_line,
   top_level,
-  opens_tag,
+  list_moved,
   previous_in_braces
 ) {
   next_line <- which(!is_blank(after))[1]
   next_text <- after[next_line]
   has_next_text <- !is.na(next_text)
   next_text_on_same_line <- has_next_text && next_line == 1L
+  # `after[[1]]` is the rest of the last line of the list, `after[[2]]` is the line below
   blank_line_before_next_text <- has_next_text && next_line > 2L
 
   # A Markdown list before the list would take it in, or be continued by it
@@ -357,7 +406,7 @@ is_list_convertible <- function(
   }
 
   # Markdown reads the list as code, or the text before it is code, which is not the place for a list
-  list_is_code <- !opens_tag && lines$list_too_deep[[line]]
+  list_is_code <- !list_moved && lines$list_too_deep[[line]]
   previous_is_code <- lines$previous_too_deep[[line]] && !previous_in_braces
   if (list_is_code || previous_is_code) {
     return(FALSE)
@@ -367,12 +416,38 @@ is_list_convertible <- function(
   # Text on the last line of the list is safe because it is moved to the indentation of the list.
   if (has_next_text && !next_text_on_same_line && !is_tag_line(next_text)) {
     next_text_depth <- indent_width(line_indent(next_text)) - indent_width(list_indent)
-    if (next_text_depth >= 2L) {
+    if (next_text_depth >= md_item_indent) {
       return(FALSE)
     }
   }
 
   TRUE
+}
+
+# Does roxygen2 keep the shape of a rendered list that is the first text of a tag with a name?
+#
+# For `@param` and its like, roxygen2 takes the indentation off the first line of the text,
+# and off the other lines only as far as all of them share it, blank lines included.
+# The list is written right after the prefix.
+# It keeps its shape if another line of the tag is there too, or is blank, or if there is no other line.
+#
+# `rendered` are the lines of the list, `after` is the text after the list by line,
+# starting with the remainder of the last line of the list.
+keeps_shape_in_name_tag <- function(rendered, after) {
+  rest_of_tag <- after[-1]
+  next_tag <- which(is_tag_line(rest_of_tag))[1]
+  if (!is.na(next_tag)) {
+    rest_of_tag <- rest_of_tag[seq_len(next_tag - 1L)]
+  }
+  # A blank line is added before text that follows the list
+  separator <- if (needs_separator(after)) ""
+
+  other_lines <- c(rendered[-1], separator, rest_of_tag)
+  # roxygen2 does not see blank lines at the end of a tag
+  n_other <- max(which(!is_blank(other_lines)), 0L)
+  other_lines <- other_lines[seq_len(n_other)]
+
+  length(other_lines) == 0 || min(roxy_indent_width(other_lines)) == 0L
 }
 
 # What `split_at_lists()` needs to know about each line of the text, computed once:
@@ -388,8 +463,8 @@ is_list_convertible <- function(
 # - `in_intro`: if the line is part of the title or the description of a roxygen comment,
 #   which are the first two paragraphs before the first tag.
 #   A blank line added there would move the text after it to the next section.
-# - `opens_tag`: if the line is the first line with text of a roxygen tag or of the block.
-# - `after_md_item`: if the text before the line, since the last tag, has what looks like a Markdown list item.
+# - `follows_name_only_tag`: if the last line with text before the line is a tag with a name and nothing else.
+# - `after_md_item`: if a Markdown list is open before the line, see `in_md_list()`.
 get_line_info <- function(text, mask, roxy) {
   lines <- split_lines(text)
   mask_lines <- split_lines(mask)
@@ -400,9 +475,11 @@ get_line_info <- function(text, mask, roxy) {
   filled <- !is_blank(lines)
   indent <- line_indent(lines)
 
+  # The running maximum of the indexes of the lines with text, shifted by one line
   previous <- c(0L, cummax(ifelse(filled, seq_len(n), 0L)))[seq_len(n)]
+  # Looked up by `previous`, with a first element for "none"
   previous_indent <- c("", indent)[previous + 1L]
-  deeper_than_previous <- previous > 0L & indent_width(indent) - indent_width(previous_indent) >= 4L
+  deeper_than_previous <- previous > 0L & indent_width(indent) - indent_width(previous_indent) >= md_code_indent
   list_indent <- ifelse(deeper_than_previous, previous_indent, indent)
 
   # Markdown also reads text as code that is indented by four or more columns overall.
@@ -415,27 +492,56 @@ get_line_info <- function(text, mask, roxy) {
 
   is_tag <- is_tag_line(mask_lines)
   section <- cumsum(is_tag)
-  # A tag with nothing but an optional name on its line
-  is_bare_tag <- grepl("^[ \t]*@[A-Za-z0-9]+([ \t]+[^ \t]+)?[ \t]*$", lines)
   n_paragraphs <- cumsum(diff(c(FALSE, filled)) == 1L)
-
-  # Items before each line, less those before the first line of its section
-  is_item <- is_md_item(mask_lines)
-  n_items_before <- cumsum(is_item) - is_item
-  n_items_before <- n_items_before - n_items_before[match(section, section)]
 
   list(
     text = lines,
     start = start,
     end = end,
     list_indent = list_indent,
-    list_too_deep = indent_width(list_indent) - base >= 4L,
+    list_too_deep = indent_width(list_indent) - base >= md_code_indent,
     previous = previous,
-    previous_too_deep = previous > 0L & indent_width(previous_indent) - base >= 4L,
+    previous_too_deep = previous > 0L & indent_width(previous_indent) - base >= md_code_indent,
+    # The title and the description are the first two paragraphs
     in_intro = section == 0L & n_paragraphs <= 2L,
-    opens_tag = c(TRUE, is_bare_tag)[previous + 1L],
-    after_md_item = n_items_before > 0L
+    # Looked up by `previous`, with a first element for "none"
+    follows_name_only_tag = c(FALSE, is_name_only_tag(lines))[previous + 1L],
+    after_md_item = in_md_list(mask_lines, is_tag)
   )
+}
+
+# For each line: is a Markdown list open before it?
+#
+# A list is opened by a line that starts with a list marker.
+# It is closed by the next tag other than `@details`,
+# and by text after a blank line that is not indented like the text of the item.
+in_md_list <- function(lines, is_tag) {
+  is_item <- is_md_item(lines)
+  filled <- !is_blank(lines)
+  indent <- indent_width(line_indent(lines))
+
+  out <- logical(length(lines))
+  # roxygen2 appends `@details` to the paragraphs after the description, the tag does not close a list
+  closes_list <- is_tag & !grepl("^[ \t]?@details([ \t]|$)", lines)
+  open <- FALSE
+  item_indent <- 0L
+  after_blank <- FALSE
+
+  for (i in seq_along(lines)) {
+    out[[i]] <- open && !closes_list[[i]]
+    if (closes_list[[i]]) {
+      open <- FALSE
+    }
+    if (is_item[[i]]) {
+      open <- TRUE
+      item_indent <- indent[[i]]
+    } else if (filled[[i]] && !is_tag[[i]] && after_blank && indent[[i]] - item_indent < md_item_indent) {
+      open <- FALSE
+    }
+    after_blank <- !filled[[i]]
+  }
+
+  out
 }
 
 # Text that follows a list must be separated by a blank line,
@@ -607,12 +713,14 @@ render_item <- function(content, mask, marker, indent, last, in_intro) {
   continuation_depth <- indent_width(line_indent(continuation))
   first_text <- trimws(text[[1]], whitespace = "[ \t]")
 
-  # Text after a nested list that is indented like the text of its items would become part of its last item
+  # Text after a nested list that is indented like the text of its items would become part of its last item.
+  # Such text is on a line that is not from a list, and the line with text before it is.
   filled <- which(!is_blank(text))
   previous_filled <- filled[-length(filled)]
   next_filled <- filled[-1]
   first_after_list <- next_filled[fixed[previous_filled] & !fixed[next_filled]]
-  joins_nested_list <- continuation_depth[match(first_after_list, which(is_continuation))] >= 2L
+  # `continuation_depth` has one element per continuation line, `first_after_list` are indexes into all lines
+  joins_nested_list <- continuation_depth[match(first_after_list, which(is_continuation))] >= md_item_indent
   if (any(joins_nested_list)) {
     return(NULL)
   }
@@ -620,7 +728,7 @@ render_item <- function(content, mask, marker, indent, last, in_intro) {
   # Text that would start a new block in Markdown cannot be copied
   starts_block <- is_md_block(c(first_text, continuation))
   follows_blank_line <- c(FALSE, is_blank(text[-length(text)]))[is_continuation]
-  is_code <- follows_blank_line & continuation_depth >= 4L
+  is_code <- follows_blank_line & continuation_depth >= md_code_indent
   if (any(starts_block) || any(is_code)) {
     return(NULL)
   }
