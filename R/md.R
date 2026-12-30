@@ -133,7 +133,10 @@ get_config_markdown <- function() {
 }
 
 has_roxygen2_config <- function() {
-  requireNamespace("roxygen2", quietly = TRUE) && utils::packageVersion("roxygen2") >= "8.0.0"
+  # The version of the loaded roxygen2 decides, since that is the one that will run,
+  # not a version that happens to be installed elsewhere in the library.
+  requireNamespace("roxygen2", quietly = TRUE) &&
+    package_version(getNamespaceVersion("roxygen2")) >= "8.0.0"
 }
 
 is_valid_roxygen_field <- function(roxygen_field) {
