@@ -647,9 +647,7 @@
 
 - Merge branch ‘cran-1.0.1’.
 
-## roxygen2md 1.0.1
-
-CRAN release: 2024-02-18
+## roxygen2md 1.0.1 (2024-02-18)
 
 ### Bug fixes
 
@@ -690,9 +688,7 @@ CRAN release: 2024-02-18
   elements.
 - Same as previous version.
 
-## roxygen2md 1.0.0
-
-CRAN release: 2019-06-17
+## roxygen2md 1.0.0 (2019-06-17)
 
 Initial release.
 
