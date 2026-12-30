@@ -3,8 +3,10 @@
 #' Performs various substitutions in all `.R` files in a package to make use of the Markdown functionality in `roxygen2`.
 #' This function is designed for interactive use, see [markdownify()] for details on the transformations.
 #' Also attempts to enable Markdown support in `roxygen2` by adding the `Roxygen` field to `DESCRIPTION`,
-#' unless the `Config/roxygen2/markdown` or `Roxygen` field enables it already.
-#' As in `roxygen2`, `Config/roxygen2/markdown` takes precedence if present.
+#' unless it is enabled already.
+#' With roxygen2 8.0.0 and later, the `Config/roxygen2/markdown` field can enable it too,
+#' and takes precedence over the `Roxygen` field if present.
+#' Older versions of roxygen2 ignore that field.
 #' Carefully examine the results after running this function!
 #'
 #' @param scope The scope of transformations:
@@ -72,9 +74,10 @@ add_roxygen_field <- function() {
     return()
   }
 
-  # roxygen2 lets this field override `Roxygen`, adding the latter would have no effect
-  config_field <- desc::desc_get("Config/roxygen2/markdown")
-  if (!is.na(config_field)) {
+  # roxygen2 lets this field override `Roxygen`, adding the latter would have no effect.
+  # A broken `Roxygen` field must be fixed first, roxygen2 fails on it regardless.
+  config_field <- get_config_markdown()
+  if (!is.na(config_field) && is_valid_roxygen_field(roxygen_field)) {
     ui_todo("Set the {ui_value('Config/roxygen2/markdown')} field in {ui_path('DESCRIPTION')} to {ui_code('TRUE')}. Current value: {ui_code(config_field)}")
     return(invisible())
   }
@@ -91,11 +94,14 @@ add_roxygen_field <- function() {
 }
 
 is_roxygen_field_markdown <- function(roxygen_field = desc::desc_get("Roxygen")) {
-  # Same precedence and parsing as roxygen2::load_options()
-  config_field <- desc::desc_get("Config/roxygen2/markdown")
+  # Same precedence and parsing as roxygen2::load_options() since roxygen2 8.1.0
+  config_field <- get_config_markdown()
   if (!is.na(config_field)) {
-    config_values <- scan(text = config_field, what = "character", sep = ",", strip.white = TRUE, quiet = TRUE)
-    return(isTRUE(as.logical(toupper(config_values))))
+    # scan() warns about unbalanced quotes
+    config_values <- suppressWarnings(
+      scan(text = config_field, what = "character", sep = ",", strip.white = TRUE, quiet = TRUE)
+    )
+    return(is_valid_roxygen_field(roxygen_field) && isTRUE(as.logical(toupper(config_values))))
   }
 
   if (is.na(roxygen_field)) {
@@ -108,6 +114,31 @@ is_roxygen_field_markdown <- function(roxygen_field = desc::desc_get("Roxygen"))
 
   roxygen_field_val <- try_eval_text(roxygen_field)
   isTRUE(roxygen_field_val$markdown)
+}
+
+get_config_markdown <- function() {
+  # Older versions of roxygen2 ignore the field
+  if (!has_roxygen2_config()) {
+    return(NA_character_)
+  }
+  desc::desc_get("Config/roxygen2/markdown")
+}
+
+has_roxygen2_config <- function() {
+  requireNamespace("roxygen2", quietly = TRUE) && utils::packageVersion("roxygen2") >= "8.0.0"
+}
+
+is_valid_roxygen_field <- function(roxygen_field) {
+  if (is.na(roxygen_field)) {
+    return(TRUE)
+  }
+  tryCatch(
+    {
+      eval(parse(text = roxygen_field))
+      TRUE
+    },
+    error = function(e) FALSE
+  )
 }
 
 try_eval_text <- function(text) {

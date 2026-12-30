@@ -19,8 +19,10 @@ List of changed files, invisibly
 Performs various substitutions in all \code{.R} files in a package to make use of the Markdown functionality in \code{roxygen2}.
 This function is designed for interactive use, see \code{\link[=markdownify]{markdownify()}} for details on the transformations.
 Also attempts to enable Markdown support in \code{roxygen2} by adding the \code{Roxygen} field to \code{DESCRIPTION},
-unless the \code{Config/roxygen2/markdown} or \code{Roxygen} field enables it already.
-As in \code{roxygen2}, \code{Config/roxygen2/markdown} takes precedence if present.
+unless it is enabled already.
+With roxygen2 8.0.0 and later, the \code{Config/roxygen2/markdown} field can enable it too,
+and takes precedence over the \code{Roxygen} field if present.
+Older versions of roxygen2 ignore that field.
 Carefully examine the results after running this function!
 }
 \examples{
