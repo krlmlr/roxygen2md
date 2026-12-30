@@ -53,6 +53,10 @@ It does not try to:
   `scope = "unlink"` is an optional helper that strips the `\link{}` wrapper from every link without options, keeping its text, and leaves `\link[pkg]{}` alone,
   which is useful where `\code{...\link{...}...}` has no readable translation,
   and `@seealso` tags or pkgdown's auto-link feature can take over from there.
+- Make changes that need judgment about what the text means,
+  such as appending `()` to function names or turning `\itemize{}` and `\enumerate{}` into Markdown lists:
+  whether a name is a call, and whether a list reads the same as Markdown, depends on the surrounding text,
+  which is a job for a language model whose diff you review, not for the fixed substitutions that this package applies.
 - Convert sources in other encodings:
   the package's `DESCRIPTION` must declare `UTF-8` or `ASCII`, so recode your files first if it does not.
 
