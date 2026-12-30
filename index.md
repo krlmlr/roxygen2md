@@ -37,10 +37,8 @@ roxygen2md aims to:
 
 - Replace Rd syntax with its Markdown equivalent in the roxygen2 comments of the package's R files,
   covering `\emph{}`, `\bold{}` and `\strong{}`, `\href{}`, `\url{}`, `\code{}`, the `\link{}` variants and `\linkS4class{}`.
-- Enable Markdown in roxygen blocks: the `Config/roxygen2/markdown` field is added to `DESCRIPTION` when it is missing,
+- Enable Markdown in roxygen blocks: the `Roxygen` field is added to `DESCRIPTION` when it is missing,
   and when the field exists without Markdown enabled, you are told what to change.
-  A `Roxygen` field that enables Markdown is left alone, and for one that doesn't, you are told what to add.
-  With roxygen2 older than 8.0.0, the `Roxygen` field is used instead.
 - Let you convert in stages through the `scope` argument,
   which helps isolate mostly automated changes from changes that require review.
 - Point at what is left: `find_rd()` lists the roxygen2 comment lines in your R files that still contain Rd-like markup,
