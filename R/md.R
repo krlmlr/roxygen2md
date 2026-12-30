@@ -5,10 +5,22 @@
 #' Also attempts to enable Markdown support in `roxygen2` by adding a field to `DESCRIPTION`.
 #' Carefully examine the results after running this function!
 #'
+#' With `scope = "parens"`, the known functions are those defined in the package.
+#' If the package has a `NAMESPACE` file, only exported functions count,
+#' so that the names of internal helpers, which often double as argument names,
+#' and of S3 methods that are only registered stay as they are.
+#' A `NAMESPACE` that exports by pattern does not restrict the functions.
+#' With a `NAMESPACE` that exports none of the package's functions, the scope changes nothing and says so.
+#' `if ()` conditions in `NAMESPACE` are evaluated when the file is read.
+#' `NAMESPACE` is read before `devtools::document()` runs, so a newly added `@export` is only seen on the next run.
+#' Every file in `R/` must parse, otherwise the function aborts before changing any file.
+#'
 #' @param scope The scope of transformations:
 #'   `"simple"` runs only transformations that shouldn't substantially change the resulting `.Rd` files,
 #'   `"full"` runs all transformations.
 #'   In larger packages, run `"none"`, double-check and track the changes, and then run `"simple"` and then `"full"`.
+#'   `"unlink"`, `"indent"` and `"parens"` are helpers that each run a single transformation.
+#'   `"parens"` appends `()` to Markdown code spans that name a known function.
 #'
 #' @return List of changed files, invisibly
 #'
@@ -41,17 +53,27 @@
 #'
 #'   # 4. Convert everything, including links
 #'   roxygen2md("full")
+#'
+#'   menu("Please examine/commit the changes and press 1 <enter> to continue.")
+#'
+#'   # 5. (Optionally) Append parentheses to the names of the package's functions
+#'   roxygen2md("parens")
 #' }
-roxygen2md <- function(scope = c("full", "simple", "unlink", "indent", "none")) {
+roxygen2md <- function(scope = c("full", "simple", "unlink", "indent", "parens", "none")) {
   scope <- match.arg(scope)
-  with_project(code = roxygen2md_local(scope))
+  call <- current_env()
+  with_project(code = roxygen2md_local(scope, call = call))
 }
 
-roxygen2md_local <- function(scope) {
+roxygen2md_local <- function(scope, call = caller_env()) {
   files <- find_r_files()
   check_utf8()
+
+  # Building the transformer parses all files, and aborts before anything is changed if one of them is broken
+  transformer <- if (scope == "parens") parens_transformer(files, call = call)
+
   add_roxygen_field()
-  transform_files(files, scope)
+  transform_files(files, scope, transformer)
 }
 
 check_utf8 <- function() {

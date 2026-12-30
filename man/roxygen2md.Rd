@@ -4,13 +4,15 @@
 \alias{roxygen2md}
 \title{Convert from Rd to Markdown in roxygen2 comments}
 \usage{
-roxygen2md(scope = c("full", "simple", "unlink", "indent", "none"))
+roxygen2md(scope = c("full", "simple", "unlink", "indent", "parens", "none"))
 }
 \arguments{
 \item{scope}{The scope of transformations:
 \code{"simple"} runs only transformations that shouldn't substantially change the resulting \code{.Rd} files,
 \code{"full"} runs all transformations.
-In larger packages, run \code{"none"}, double-check and track the changes, and then run \code{"simple"} and then \code{"full"}.}
+In larger packages, run \code{"none"}, double-check and track the changes, and then run \code{"simple"} and then \code{"full"}.
+\code{"unlink"}, \code{"indent"} and \code{"parens"} are helpers that each run a single transformation.
+\code{"parens"} appends \verb{()} to Markdown code spans that name a known function.}
 }
 \value{
 List of changed files, invisibly
@@ -20,6 +22,17 @@ Performs various substitutions in all \code{.R} files in a package to make use o
 This function is designed for interactive use, see \code{\link[=markdownify]{markdownify()}} for details on the transformations.
 Also attempts to enable Markdown support in \code{roxygen2} by adding a field to \code{DESCRIPTION}.
 Carefully examine the results after running this function!
+}
+\details{
+With \code{scope = "parens"}, the known functions are those defined in the package.
+If the package has a \code{NAMESPACE} file, only exported functions count,
+so that the names of internal helpers, which often double as argument names,
+and of S3 methods that are only registered stay as they are.
+A \code{NAMESPACE} that exports by pattern does not restrict the functions.
+With a \code{NAMESPACE} that exports none of the package's functions, the scope changes nothing and says so.
+\verb{if ()} conditions in \code{NAMESPACE} are evaluated when the file is read.
+\code{NAMESPACE} is read before \code{devtools::document()} runs, so a newly added \verb{@export} is only seen on the next run.
+Every file in \verb{R/} must parse, otherwise the function aborts before changing any file.
 }
 \examples{
 if (interactive()) {
@@ -49,5 +62,10 @@ if (interactive()) {
 
   # 4. Convert everything, including links
   roxygen2md("full")
+
+  menu("Please examine/commit the changes and press 1 <enter> to continue.")
+
+  # 5. (Optionally) Append parentheses to the names of the package's functions
+  roxygen2md("parens")
 }
 }

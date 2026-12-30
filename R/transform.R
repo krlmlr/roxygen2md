@@ -1,14 +1,16 @@
-transform_files <- function(files, scope) {
+transform_files <- function(files, scope, transformer = NULL) {
   force(scope)
 
-  transformer <- function(text) {
-    roxy_lines <- get_roxy_lines(text)
+  if (is.null(transformer)) {
+    transformer <- function(text) {
+      roxy_lines <- get_roxy_lines(text)
 
-    new_text <- text
-    collapsed_text <- paste(text[roxy_lines], collapse = "\n")
-    new_text[roxy_lines] <- strsplit(markdownify(collapsed_text, scope), "\n")[[1]]
+      new_text <- text
+      collapsed_text <- paste(text[roxy_lines], collapse = "\n")
+      new_text[roxy_lines] <- strsplit(markdownify(collapsed_text, scope), "\n")[[1]]
 
-    new_text
+      new_text
+    }
   }
 
   changed <- transform_lines(files, transformer)
@@ -22,7 +24,7 @@ transform_files <- function(files, scope) {
 
   ui_todo("Review the changes carefully")
   ui_todo("Commit the changes to version control")
-  if (scope != "full") {
+  if (!(scope %in% c("full", "parens"))) {
     ui_todo("Run {ui_code('roxygen2md::roxygen2md()')} with a stricter {ui_code('scope')} argument")
   }
 
