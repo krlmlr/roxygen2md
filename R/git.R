@@ -53,11 +53,15 @@ git_tree <- function() hash(git("ls-tree", "HEAD", "--", stage_paths))
 
 # Files with uncommitted changes, relative to the package
 git_changed <- function() {
-  paths <- git_paths()
-  c(
-    git("diff", "--name-only", "--no-renames", "--no-ext-diff", "--relative", "HEAD", "--", paths),
-    git("ls-files", "--others", "--exclude-standard", "--", paths)
-  )
+  unique(c(git_diff(), git_diff("--cached"), git("ls-files", "--others", "--exclude-standard", "--", git_paths())))
+}
+
+# Files that are as in the last commit or gone, with something else in the index.
+# If a file has changes of its own, it was edited after `git add`, and the index has only an earlier version.
+git_only_staged <- function() setdiff(git_diff("--cached"), git_diff())
+
+git_diff <- function(...) {
+  git("diff", "--name-only", "--no-renames", "--no-ext-diff", "--relative", ..., "HEAD", "--", git_paths())
 }
 
 # Evaluates `code` with these environment variables, `NA` unsets a variable

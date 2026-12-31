@@ -14,10 +14,10 @@ A list, invisibly, with the following elements:
 and \code{"done"} if nothing is left to convert.
 Only repeat the call without a change of your own after \code{"review"}.
 \item \code{stage}: The name of the stage that was run or needs an action, or \code{NA}.
-\item \code{text}: What the function has printed about this, a character vector.
+\item \code{text}: What the function has printed about the commit and the stage, a character vector.
 \item \code{files}: The files that this call has changed and not committed.
-\item \code{lines}: A data frame with columns \code{file}, \code{line}, and \code{text}: the lines that need a decision,
-or the lines with Rd markup left at the end, not all of them need converting.
+\item \code{lines}: A data frame with columns \code{file}, \code{line}, and \code{text}: the lines that need a decision.
+At the end it is empty, \code{\link[=find_rd]{find_rd()}} lists the Rd markup that is left.
 \item \code{committed}: \code{NULL}, or a list with the \code{stage}, \code{hash} and \code{message} of the commit that this call has made.
 }
 }
@@ -33,36 +33,43 @@ The function drives, and you keep your hands on the wheel: the substitutions are
 \details{
 These are the stages, those that would change nothing are skipped:
 \itemize{
-\item \code{"document"}: Update the documentation with the installed version of roxygen2,
-so that these changes don't mix with those from the conversion.
-\item \code{"encoding"}: Declare the encoding in \code{DESCRIPTION}, if all files are in UTF-8.
+\item \code{"document"}: Update the documentation, so that these changes don't mix with those from the conversion.
+This is needed with a newer version of roxygen2, or if the documentation is out of date before the first conversion.
+If all files are in UTF-8, this stage also declares the encoding in \code{DESCRIPTION}.
 Files in other encodings are only listed, please convert them by hand.
 \item \code{"none"}, \code{"simple"}, \code{"full"}: Do the same as \code{\link[=roxygen2md]{roxygen2md()}} with this \code{scope}, except for generated files, such as \code{R/RcppExports.R}.
+Rd markup in roxygen2 comments of C++ files is not converted.
 }
 
 You can stop at any time, commit by hand instead, and continue later in a new R session.
-Without git, each call runs a stage and commits nothing, and undone changes are not recognized.
+If the installed roxygen2 is older than the version in \code{DESCRIPTION}, the function asks you to update it, and does nothing else.
+
+Without git, nothing is committed, undone changes are not recognized,
+and documentation that is out of date is only updated in a stage of its own with a newer version of roxygen2.
 }
 \section{What is committed}{
-Only changes in \code{DESCRIPTION}, \code{NAMESPACE}, \code{R} and \code{man} are committed, and only if they are from a stage, including your edits.
+Only changes in \code{DESCRIPTION}, \code{NAMESPACE}, \code{R}, \code{man}, \code{src/RcppExports.cpp} and \code{src/cpp11.cpp} are committed,
+and only if they are from a stage, including your edits.
 Other changes in the repository stay as they are, also if they are staged.
 If there are changes in these paths without a stage, the function asks you to commit them or to set them aside.
+It also asks if changes are staged, but no longer in the file itself, because a commit would lose them.
 
 With uncommitted changes in these paths, each call runs \code{devtools::document()} first, and expects that this changes no file.
 Otherwise it stops there, typically because a comment was edited without documenting again.
 Look at the new changes, and call the function again.
-This check is left out if the installed roxygen2 is newer than the version in \code{DESCRIPTION}.
+If the documentation differs on every run, commit by hand, the function shows the command.
+If the installed roxygen2 is newer than the version in \code{DESCRIPTION}, the function neither documents nor commits, and asks you to commit by hand.
 }
 
 \section{Keep Rd markup on purpose}{
-A stage runs only once.
+A stage runs only once on a branch.
 If you discard or revert its changes, change lines back to Rd, or add new Rd markup later, the function asks what to do.
 To convert the lines, call \code{\link[=roxygen2md]{roxygen2md()}}.
 To keep them, add the field \code{Config/roxygen2md/keep} to \code{DESCRIPTION}:
-with the value \code{simple}, the stage \code{"simple"} is skipped, and with the value \code{full}, the entire conversion is.
+with the value \code{simple}, simple markup is only converted next to links, and with the value \code{full}, nothing is converted.
 
 Stages that have run are recognized by a line in the message of their commit, \verb{Roxygen2md-Stage:}, and by a file in the git directory.
-Keep this line if you squash the commits.
+Keep this line if you squash the commits: without it, the function no longer knows on another branch that the stage has run.
 }
 
 \examples{
