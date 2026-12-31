@@ -17,7 +17,7 @@
 #'   or if `DESCRIPTION` does not declare an encoding. The stage declares UTF-8 then.
 #'   Files in other encodings are only listed, please convert them by hand.
 #' - `"none"`, `"simple"`, `"full"`: Do the same as [roxygen2md()] with this `scope`, except for generated files, such as `R/RcppExports.R`.
-#'   Rd markup in roxygen2 comments of C++ files is not converted, and neither is nested markup, such as `\code{f(\code{x})}`.
+#'   Rd markup in roxygen2 comments of C++ files is not converted, and neither are lines where this would leave markup half converted, such as `\code{f(\code{x})}`.
 #'
 #' You can stop at any time, commit by hand instead, and continue later in a new R session.
 #' If the installed roxygen2 is older than the version in `DESCRIPTION`, the function asks you to update it, and does nothing else.
@@ -34,6 +34,7 @@
 #' If there are changes in these paths without a stage, the function asks you to commit them or to set them aside.
 #' It also asks if changes are staged, but not in the file itself, because its commit would lose them.
 #' This check is per file: if you edit a file after `git add`, only its current content is committed.
+#' If you discard a stage, call the function right after that: otherwise, it can commit your next changes as this stage.
 #'
 #' With uncommitted changes in these paths, each call runs `devtools::document()` first, and expects that this changes no file.
 #' Otherwise it stops there, typically because a comment was edited without documenting again.
@@ -256,7 +257,7 @@ run_stage <- function(todo, use_git) {
     set_names(as.character(review_hints(stage)), "!"),
     format_lines(lines),
     i = if (use_git) {
-      paste0("To see the changes: `git status`, and `git diff -w -- ", git_path_list(), "`. To discard them: ", stash_command(), ".")
+      paste0("To see the changes: `git status`, and `git diff -w -- ", git_path_list(), "`. To discard them: ", stash_command(), ", and call `cruise_control()` right after that, before any other change.")
     } else {
       "Without git, nothing is committed, and lines that you change back to Rd are converted again."
     },
@@ -267,26 +268,36 @@ run_stage <- function(todo, use_git) {
 # With `scope = "full"`, simple markup is only converted next to links, for `Config/roxygen2md/keep: simple`
 convert_lines <- function(text, scope, path) {
   new_text <- markdownify_roxy_lines(text, scope, path)
-  skip <- find_nested(text, scope, path)
+  skip <- find_nested(text, scope, path, new_text)
   if (scope == "full") {
-    skip <- skip | !widen(new_text != markdownify_roxy_lines(text, "simple", path), text, new_text)
+    skip <- skip | !widen(new_text != markdownify_roxy_lines(text, "simple", path), text, new_text, scope)
   }
   new_text[skip] <- text[skip]
   new_text
 }
 
-# Markup in other markup, converting both would be wrong, for example with backticks in backticks
-find_nested <- function(text, scope, path) {
-  new_text <- suppressWarnings(markdownify_roxy_lines(text, scope, path))
-  widen(new_text != suppressWarnings(markdownify_roxy_lines(new_text, scope, path)), text, new_text)
+# Markup that one pass leaves half converted, another pass would be wrong, for example with backticks in backticks
+find_nested <- function(text, scope, path, new_text = suppressWarnings(markdownify_roxy_lines(text, scope, path))) {
+  again <- suppressWarnings(markdownify_roxy_lines(new_text, scope, path))
+  widen(widen(again != new_text, new_text, again, scope), text, new_text, scope)
 }
 
 # Markup that spans lines must be converted as a whole, or not at all
-widen <- function(lines, text, new_text) {
-  spans <- new_text != text
-  group <- cumsum(c(TRUE, diff(spans) != 0))[seq_along(text)]
-  spans[spans] <- new_text[spans] != markdownify(text[spans], "full")
-  lines | (spans & group %in% group[lines])
+widen <- function(lines, text, new_text, scope) {
+  # Without pairs of braces, a brace is left where such markup starts
+  open <- grepl("{", gsub("\\{(?:[^{}]++|(?R))*\\}", "", text, perl = TRUE), fixed = TRUE)
+  is_roxy <- c(get_roxy_lines(text), FALSE)
+  end <- 0
+  for (start in if (any(lines)) which(open & text != new_text)) {
+    if (start <= end) next
+    end <- start
+    # Up to the line where the conversion doesn't depend on the lines below
+    while (is_roxy[end + 1] && markdownify(paste(text[start:end], collapse = "\n"), scope) != paste(new_text[start:end], collapse = "\n")) {
+      end <- end + 1
+    }
+    lines[start:end] <- any(lines[start:end])
+  }
+  lines
 }
 
 # Links that may not mean a call, and brackets in code
@@ -325,9 +336,13 @@ step_undone <- function(todo) {
     "!" = paste0("The stage `", stage, "` has already run, and is needed again"),
     i = "Its changes were undone, or there is something new to do. It does not run a second time without your decision.",
     format_lines(lines),
-    ">" = paste0("To run it after all: `", if (!is_encoding_declared()) "desc::desc_set(\"Encoding\", \"UTF-8\"); ", command, "`. Review the changes, and commit them: ", commit_command(stage), "."),
+    ">" = paste0(
+      "To run it after all: `", if (!is_encoding_declared()) "desc::desc_set(\"Encoding\", \"UTF-8\"); ", command, "`. ",
+      if (stage %in% c("simple", "full")) "This also converts nested markup and generated files, change these back. ",
+      "Review the changes, and commit them: ", commit_command(stage), "."
+    ),
     ">" = paste0(if (stage == "simple") "To skip it for good: " else "To convert nothing more: ", keep_command(if (stage == "simple") "simple" else "full"), ", then commit `DESCRIPTION`."),
-    ">" = if (!has_run(stage, log = NULL)) paste0("To start again on this branch, forget the stages that have run: `unlink(\"", log_path(), "\")`."),
+    ">" = if (!has_run(stage, log = NULL)) paste0("To start again, forget the stages that have run, on all branches: `unlink(\"", log_path(), "\")`."),
     ">" = then_next
   ))
 }
@@ -366,8 +381,8 @@ check_changes <- function(stage) {
     return(new_step("action", stage %||% NA_character_, c(
       "!" = paste0("Staged changes that are not in the files themselves: ", code_list(only_staged)),
       i = "`cruise_control()` commits the files as they are, and would lose these changes.",
-      ">" = "To drop them: `git reset -- <file>`. To put them into the file: `git checkout -- <file>`.",
-      ">" = paste0("To keep a file out of git that you have removed there: `git commit -m \"<describe the changes>\"`. ", then_next)
+      ">" = "If the content of a file was staged: `git checkout -- <file>` puts it into the file, `git reset -- <file>` drops it.",
+      ">" = paste0("If a file was removed only from git: `git reset -- <file>` now, and remove it from git after the conversion. ", then_next)
     )))
   }
 
@@ -416,7 +431,7 @@ commit_stage <- function(stage) {
   if (length(hooked) > 0) git("reset", "--quiet", "--", paste0(":(top,literal)", hooked))
 
   hash <- git("rev-parse", "--short", "HEAD")
-  sources <- setdiff(git_changed("src"), stage_paths)
+  sources <- grep("[.](o|so|dll)$", setdiff(git_changed("src"), stage_paths), invert = TRUE, value = TRUE)
   text <- c(
     v = paste0("Committed ", hash, " \"", message, "\", to undo: `git revert --no-edit ", hash, "`"),
     "!" = if (length(sources) > 0) paste0("Not committed, please commit these files yourself: ", code_list(sources))

@@ -101,7 +101,7 @@ The next call commits the result to the current branch, with your edits, and run
 A branch of its own is a good place for this.
 
 `cruise_control()` goes through the stages `"none"`, `"simple"` and `"full"` described below, and skips those that would change nothing.
-If the documentation is out of date, or was made with an older version of roxygen2, updating it is a stage of its own that comes first.
+If the documentation is out of date, was made with an older version of roxygen2, or `DESCRIPTION` does not declare an encoding, updating this is a stage of its own that comes first.
 It commits only changes that belong to a stage, in `DESCRIPTION`, `NAMESPACE`, `R`, `man`, `src/RcppExports.cpp` and `src/cpp11.cpp`.
 Before each commit, it runs `devtools::document()`, and stops if this changes a file.
 It does not repeat a stage that you have undone, but asks what to do.

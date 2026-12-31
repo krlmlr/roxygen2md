@@ -38,7 +38,7 @@ This is needed with a newer version of roxygen2, if the documentation is out of 
 or if \code{DESCRIPTION} does not declare an encoding. The stage declares UTF-8 then.
 Files in other encodings are only listed, please convert them by hand.
 \item \code{"none"}, \code{"simple"}, \code{"full"}: Do the same as \code{\link[=roxygen2md]{roxygen2md()}} with this \code{scope}, except for generated files, such as \code{R/RcppExports.R}.
-Rd markup in roxygen2 comments of C++ files is not converted, and neither is nested markup, such as \verb{\code{f(\code{x})}}.
+Rd markup in roxygen2 comments of C++ files is not converted, and neither are lines where this would leave markup half converted, such as \verb{\code{f(\code{x})}}.
 }
 
 You can stop at any time, commit by hand instead, and continue later in a new R session.
@@ -55,6 +55,7 @@ This includes the source files in \code{src} that the generated files belong to:
 If there are changes in these paths without a stage, the function asks you to commit them or to set them aside.
 It also asks if changes are staged, but not in the file itself, because its commit would lose them.
 This check is per file: if you edit a file after \verb{git add}, only its current content is committed.
+If you discard a stage, call the function right after that: otherwise, it can commit your next changes as this stage.
 
 With uncommitted changes in these paths, each call runs \code{devtools::document()} first, and expects that this changes no file.
 Otherwise it stops there, typically because a comment was edited without documenting again.

@@ -197,6 +197,7 @@ test_that("cruise_control() names files in src that belong to the generated file
     get_step()
     brio::write_lines("// Two", "src/code.cpp")
     brio::write_lines("// New", "src/new.cpp")
+    for (path in c("src/code.o", "src/pkg.so", "src/pkg.dll")) brio::write_lines("", path)
     brio::write_lines("// Generated again", "src/cpp11.cpp")
     step <- get_step()
     expect_equal(step$committed$stage, "simple")
@@ -234,10 +235,14 @@ test_that("cruise_control() does not take back that a file was removed from git"
       expect_equal(git("ls-files", "--", "R"), "R/pkg.R")
     }
 
-    # Keep this, and then commit the stage
+    # The printed advice: only after the conversion
+    expect_match(step$text, "removed only from git: `git reset -- <file>` now, .* after the conversion", all = FALSE)
+    git("reset", "--quiet", "--", "R/local.R")
+    step <- get_step()
+    expect_equal(step$status, "done")
+    expect_equal(step$committed$stage, "simple")
+    git("rm", "--quiet", "--cached", "R/local.R")
     git("commit", "--quiet", "--message", "Remove")
-    expect_match(get_step()$text, "Uncommitted changes in `R/pkg.R`$", all = FALSE)
-    commit_by_hand("simple")
     expect_equal(get_step()$status, "done")
     expect_equal(git("ls-files", "--", "R"), "R/pkg.R")
   })
@@ -378,6 +383,19 @@ test_that("cruise_control() converts two packages in one repository in turns", {
   })
 })
 
+test_that("cruise_control() commits a stage if only some of its lines were put back to Rd", {
+  with_package(r = c("#' \\code{x}", "#' \\code{y}", "NULL"), {
+    step <- get_step()
+    expect_match(step$text, "To discard them: .*, and call `cruise_control\\(\\)` right after that", all = FALSE)
+    brio::write_lines(c("#' `x`", "#' \\code{y}", "NULL"), "R/pkg.R")
+    step <- get_step()
+    expect_equal(step$committed$stage, "simple")
+    expect_equal(step$status, "action")
+    expect_equal(step$lines$line, 2)
+    expect_match(step$text, "also converts nested markup and generated files", all = FALSE)
+  })
+})
+
 test_that("cruise_control() does not repeat a stage that was discarded", {
   r <- "#' \\code{x}\nNULL"
   with_package(r = r, {
@@ -430,6 +448,7 @@ test_that("cruise_control() can start again on a branch that was created again",
 
     step <- get_step()
     expect_equal(step$status, "action")
+    expect_match(step$text, "on all branches: `unlink", all = FALSE)
     command <- sub(".*start again.*`(unlink.*)`.*", "\\1", grep("start again", step$text, value = TRUE))
     eval(parse(text = command))
     expect_equal(get_step()$status, "review")
@@ -579,6 +598,32 @@ test_that("cruise_control() keeps what a hook has staged", {
   })
 })
 
+test_that("cruise_control() keeps what a hook has staged outside of the package, or in an ignored path", {
+  skip_on_os("windows")
+  with_package({
+    dir.create("sub/R", recursive = TRUE)
+    dir.create("sub/src")
+    brio::write_lines(package_description("Roxygen: list(markdown = TRUE)"), "sub/DESCRIPTION")
+    brio::write_lines("#' \\code{x}\nNULL", "sub/R/a.R")
+    brio::write_lines("// Generated", "sub/src/cpp11.cpp")
+    commit_all()
+    brio::write_lines("cpp11.cpp", ".gitignore")
+    commit_all()
+    hook <- c("#!/bin/sh", "echo Hook > hook.txt", "mkdir -p sub/src", "echo Hook > sub/src/cpp11.cpp", "git add --force hook.txt sub/src/cpp11.cpp")
+
+    # with_package() restores the directory
+    setwd("sub")
+    get_step()
+    git("rm", "--quiet", "src/cpp11.cpp")
+    dir.create("../.git/hooks", showWarnings = FALSE)
+    brio::write_lines(hook, "../.git/hooks/pre-commit")
+    Sys.chmod("../.git/hooks/pre-commit", "755")
+    expect_equal(get_step()$status, "done")
+    expect_equal(git("show", "HEAD:hook.txt"), "Hook")
+    expect_equal(git("status", "--porcelain"), character())
+  })
+})
+
 test_that("cruise_control() needs a branch with a commit, and no merge in progress", {
   with_package(git = FALSE, {
     skip_if(!nzchar(Sys.which("git")), "git is not installed")
@@ -715,6 +760,28 @@ test_that("cruise_control() does not convert nested markup, and lists it at the 
     commit_all()
     expect_equal(nrow(get_step()$lines), 0)
   })
+})
+
+test_that("cruise_control() converts what is next to nested markup", {
+  r <- c("#' \\code{f(\\code{x})}", "#' \\code{c}", "#' \\code{a} \\link{b}", "NULL")
+  with_package(r = r, {
+    expect_equal(get_step()$stage, "simple")
+    expect_equal(brio::read_lines("R/pkg.R"), c(r[1], "#' `c`", "#' `a` \\link{b}", "NULL"))
+    expect_equal(get_step()$stage, "full")
+    expect_equal(brio::read_lines("R/pkg.R"), c(r[1], "#' `c`", "#' `a` [b]", "NULL"))
+    expect_equal(get_step()$status, "done")
+  })
+})
+
+test_that("convert_lines() converts markup that spans lines as a whole, or not at all", {
+  # Nested, also if the inner markup is on a line of its own
+  text <- c("#' \\code{a", "#' \\emph{x}", "#' b} \\code{y}", "#' \\code{c}")
+  expect_equal(convert_lines(text, "simple", "R/pkg.R"), c(text[1:3], "#' `c`"))
+  expect_equal(which(find_nested(text, "simple", "R/pkg.R")), 1:3)
+
+  # A line in between that does not change, and markup that starts where other markup ends
+  text <- c("#' \\emph{a", "#' b", "#' c} \\strong{d", "#' e} \\link{f}", "#' \\emph{g", "#' h}")
+  expect_equal(convert_lines(text, "full", "R/pkg.R"), c("#' *a", "#' b", "#' c* **d", "#' e** [f]", text[5:6]))
 })
 
 test_that("cruise_control() finishes without markup, and without roxygen2 comments", {
