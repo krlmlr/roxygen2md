@@ -1,8 +1,18 @@
 <!-- NEWS.md is maintained by https://fledge.cynkra.com, contributors should not edit this file -->
 
-# roxygen2md 1.0.2 (2027-01-07)
+# roxygen2md 1.1.0 (2027-01-07)
+
+## Features
+
+- New `cruise_control()` converts a package to Markdown in stages. Each call runs one stage and `devtools::document()`, and says what to check. The next call commits the reviewed changes to the current branch, with your edits, and goes on until nothing is left. `roxygen2md()` points to it if a coding agent is running.
+
+- New standalone file `standalone-agent.R` with `is_agent()`, for other packages: `usethis::use_standalone("r-lib/roxygen2md", "agent")`.
 
 ## Bug fixes
+
+- `roxygen2md("full")` keeps all lines if the text of a link is wrapped over several lines. Before, the last roxygen2 line of the file was lost, for example `@export` (#71).
+
+- `roxygen2md("indent")` no longer treats the first lines of a comment as a continuation of a tag in the comment before.
 
 - `roxygen2md()` recognizes Markdown enabled through `Config/roxygen2/markdown` in `DESCRIPTION`, and with roxygen2 8.0.0 or later it writes that field instead of `Roxygen`.
 

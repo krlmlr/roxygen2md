@@ -49,6 +49,9 @@ It does not try to:
 - Run unattended:
   [`roxygen2md()`](https://roxygen2md.r-lib.org/reference/roxygen2md.html) and [`find_rd()`](https://roxygen2md.r-lib.org/reference/find_rd.html) are designed for interactive use, the substitutions are not completely safe,
   and you should carefully examine the results.
+  [`cruise_control()`](https://roxygen2md.r-lib.org/reference/cruise_control.html) converts and commits, stage by stage, but it does not judge the results.
+  It stops after each stage, and commits only with the next call: review the changes before, whether you or a coding agent makes that call.
+  A branch of its own is a good place for this.
 - Find a Markdown translation for every nested construct:
   replacements are incomplete and not perfect, and a manual or AI-assisted finish is likely to be required.
 - Convert sources in other encodings:
@@ -82,6 +85,32 @@ If you are using RStudio, choose the item "Rd to Markdown" from your "Addins" me
 You will be guided through the process.
 
 At any time, choose the item "Find Rd" from your "Addins" menu, or run [`find_rd()`](https://roxygen2md.r-lib.org/reference/find_rd.html), to enumerate Rd elements in your R scripts.
+
+## Step by step, for people and coding agents
+
+Call this again and again in your package directory:
+
+``` r
+roxygen2md::cruise_control()
+```
+
+Each call runs one stage of the conversion and [`devtools::document()`](https://devtools.r-lib.org/reference/document.html), and says what has changed and what to check.
+Review the changes, and edit the files where needed.
+The next call commits the result to the current branch, with your edits, and runs the next stage, until nothing is left to convert.
+A branch of its own is a good place for this.
+
+[`cruise_control()`](https://roxygen2md.r-lib.org/reference/cruise_control.html) goes through the stages `"none"`, `"simple"` and `"full"` described below, and skips those that would change nothing.
+If the documentation is out of date, was made with an older version of roxygen2, or `DESCRIPTION` does not declare an encoding, updating this is a stage of its own that comes first.
+It commits only changes that belong to a stage, in `DESCRIPTION`, `NAMESPACE`, `R`, `man`, `src/RcppExports.cpp` and `src/cpp11.cpp`.
+Before each commit, it runs [`devtools::document()`](https://devtools.r-lib.org/reference/document.html), and stops if this changes a file.
+It does not repeat a stage that you have undone, but asks what to do.
+It needs a version of roxygen2 that is not older than the one in `DESCRIPTION`.
+A field in `DESCRIPTION` keeps Rd markup on purpose, see [`?cruise_control`](https://roxygen2md.r-lib.org/reference/cruise_control.html).
+The function also returns a list, for use in a program, and each call can run in a new R session.
+
+When a coding agent runs [`roxygen2md()`](https://roxygen2md.r-lib.org/reference/roxygen2md.html), it is pointed to [`cruise_control()`](https://roxygen2md.r-lib.org/reference/cruise_control.html).
+The file [`standalone-agent.R`](https://github.com/r-lib/roxygen2md/blob/main/R/standalone-agent.R) detects agents.
+Use it in your own package with `usethis::use_standalone("r-lib/roxygen2md", "agent")`.
 
 ## Converting large packages
 
