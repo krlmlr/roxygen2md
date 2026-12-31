@@ -17,7 +17,7 @@ Only repeat the call without a change of your own after \code{"review"}.
 \item \code{text}: What the function has printed about the commit and the stage, a character vector.
 \item \code{files}: The files that this call has changed and not committed.
 \item \code{lines}: A data frame with columns \code{file}, \code{line}, and \code{text}: the lines that need a decision.
-At the end it is empty, \code{\link[=find_rd]{find_rd()}} lists the Rd markup that is left.
+At the end, only lines with nested markup, \code{\link[=find_rd]{find_rd()}} lists all Rd markup that is left.
 \item \code{committed}: \code{NULL}, or a list with the \code{stage}, \code{hash} and \code{message} of the commit that this call has made.
 }
 }
@@ -34,25 +34,27 @@ The function drives, and you keep your hands on the wheel: the substitutions are
 These are the stages, those that would change nothing are skipped:
 \itemize{
 \item \code{"document"}: Update the documentation, so that these changes don't mix with those from the conversion.
-This is needed with a newer version of roxygen2, or if the documentation is out of date before the first conversion.
-If all files are in UTF-8, this stage also declares the encoding in \code{DESCRIPTION}.
+This is needed with a newer version of roxygen2, if the documentation is out of date before the first conversion,
+or if \code{DESCRIPTION} does not declare an encoding. The stage declares UTF-8 then.
 Files in other encodings are only listed, please convert them by hand.
 \item \code{"none"}, \code{"simple"}, \code{"full"}: Do the same as \code{\link[=roxygen2md]{roxygen2md()}} with this \code{scope}, except for generated files, such as \code{R/RcppExports.R}.
-Rd markup in roxygen2 comments of C++ files is not converted.
+Rd markup in roxygen2 comments of C++ files is not converted, and neither is nested markup, such as \verb{\code{f(\code{x})}}.
 }
 
 You can stop at any time, commit by hand instead, and continue later in a new R session.
 If the installed roxygen2 is older than the version in \code{DESCRIPTION}, the function asks you to update it, and does nothing else.
 
-Without git, nothing is committed, undone changes are not recognized,
-and documentation that is out of date is only updated in a stage of its own with a newer version of roxygen2.
+Without git, nothing is committed, and undone changes are not recognized.
+Documentation that is out of date then has a stage of its own only with a newer version of roxygen2.
 }
 \section{What is committed}{
 Only changes in \code{DESCRIPTION}, \code{NAMESPACE}, \code{R}, \code{man}, \code{src/RcppExports.cpp} and \code{src/cpp11.cpp} are committed,
 and only if they are from a stage, including your edits.
 Other changes in the repository stay as they are, also if they are staged.
+This includes the source files in \code{src} that the generated files belong to: the function names them after a commit, please commit them yourself.
 If there are changes in these paths without a stage, the function asks you to commit them or to set them aside.
-It also asks if changes are staged, but no longer in the file itself, because a commit would lose them.
+It also asks if changes are staged, but not in the file itself, because its commit would lose them.
+This check is per file: if you edit a file after \verb{git add}, only its current content is committed.
 
 With uncommitted changes in these paths, each call runs \code{devtools::document()} first, and expects that this changes no file.
 Otherwise it stops there, typically because a comment was edited without documenting again.
@@ -70,6 +72,8 @@ with the value \code{simple}, simple markup is only converted next to links, and
 
 Stages that have run are recognized by a line in the message of their commit, \verb{Roxygen2md-Stage:}, and by a file in the git directory.
 Keep this line if you squash the commits: without it, the function no longer knows on another branch that the stage has run.
+The file remembers the name of the branch: if you create a branch again, the function asks, and shows how to delete the file.
+In another clone, the function may not notice that the stage \code{"document"} was undone.
 }
 
 \examples{

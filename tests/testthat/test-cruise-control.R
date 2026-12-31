@@ -100,10 +100,20 @@ test_that("cruise_control() does not document again if this was undone", {
     expect_equal(step$stage, "document")
     expect_match(step$text, "To run it after all: `devtools::document()`", fixed = TRUE, all = FALSE)
 
+    # Other changes are not from this stage
+    brio::write_lines("NULL", "R/new.R")
+    expect_equal(get_step(document)$status, "action")
+    step <- get_step(document)
+    expect_null(step$committed)
+    expect_match(step$text, "not from a stage", all = FALSE)
+    git("stash", "push", "--quiet", "--include-untracked", "--", git_paths())
+    expect_equal(get_step(function() stop("Oops"))$stage, "document")
+
     # Run after all
     document()
+    commit_by_hand("document")
     step <- get_step(document)
-    expect_equal(step$committed$stage, "document")
+    expect_equal(step$status, "review")
     expect_equal(step$stage, "simple")
   })
 
@@ -123,10 +133,6 @@ test_that("cruise_control() does not document again if this was undone", {
 
 test_that("cruise_control() shows a way out if the documentation differs on every run", {
   document <- function() cat("% New line\n", file = "man/f.Rd", append = TRUE)
-  commit_by_hand <- function(stage) {
-    git("add", "--", git_paths())
-    git("commit", "--quiet", "--message", commit_messages[[stage]], "--message", stage_line(stage), "--", git_paths())
-  }
   with_package(r = "#' \\code{x} \\link{y}\nNULL", {
     for (stage in c("document", "simple", "full")) {
       expect_equal(get_step(document)$stage, stage)
@@ -179,6 +185,69 @@ test_that("cruise_control() commits generated C++ files with the R files", {
     expect_setequal(git("show", "--name-only", "--format=", "HEAD"), generated)
     expect_equal(get_step()$status, "done")
     expect_equal(git("status", "--porcelain"), "?? src/other.cpp")
+  })
+})
+
+test_that("cruise_control() names files in src that belong to the generated files", {
+  with_package(r = "#' \\code{x}\nNULL", {
+    dir.create("src")
+    brio::write_lines("// One", "src/code.cpp")
+    brio::write_lines("// Generated", "src/cpp11.cpp")
+    commit_all()
+    get_step()
+    brio::write_lines("// Two", "src/code.cpp")
+    brio::write_lines("// New", "src/new.cpp")
+    brio::write_lines("// Generated again", "src/cpp11.cpp")
+    step <- get_step()
+    expect_equal(step$committed$stage, "simple")
+    expect_match(step$text, "Not committed, .*: `src/code.cpp`, `src/new.cpp`$", all = FALSE)
+    expect_setequal(git("show", "--name-only", "--format=", "HEAD"), c("R/pkg.R", "src/cpp11.cpp"))
+  })
+})
+
+test_that("cruise_control() commits a stage if all files in a path were removed", {
+  with_package(r = "#' \\code{x}\nNULL", {
+    dir.create("src")
+    brio::write_lines("// Generated", "src/cpp11.cpp")
+    commit_all()
+    get_step()
+    git("rm", "--quiet", "src/cpp11.cpp")
+    step <- get_step()
+    expect_equal(step$status, "done")
+    expect_equal(step$committed$stage, "simple")
+    expect_setequal(git("show", "--name-only", "--format=", "HEAD"), c("R/pkg.R", "src/cpp11.cpp"))
+    expect_equal(git("status", "--porcelain"), character())
+  })
+})
+
+test_that("cruise_control() does not take back that a file was removed from git", {
+  with_package(r = "#' \\code{x}\nNULL", {
+    brio::write_lines("NULL", "R/local.R")
+    commit_all()
+    get_step()
+    git("rm", "--quiet", "--cached", "R/local.R")
+    for (ignored in c(FALSE, TRUE)) {
+      if (ignored) brio::write_lines("R/local.R", ".gitignore")
+      step <- get_step()
+      expect_equal(step$status, "action")
+      expect_match(step$text, "not in the files themselves: `R/local.R`", all = FALSE)
+      expect_equal(git("ls-files", "--", "R"), "R/pkg.R")
+    }
+
+    # Keep this, and then commit the stage
+    git("commit", "--quiet", "--message", "Remove")
+    expect_match(get_step()$text, "Uncommitted changes in `R/pkg.R`$", all = FALSE)
+    commit_by_hand("simple")
+    expect_equal(get_step()$status, "done")
+    expect_equal(git("ls-files", "--", "R"), "R/pkg.R")
+  })
+})
+
+test_that("git_changed() lists both names of a renamed file", {
+  with_package({
+    git("config", "diff.renames", "true")
+    git("mv", "R/pkg.R", "R/new.R")
+    expect_setequal(git_changed(), c("R/pkg.R", "R/new.R"))
   })
 })
 
@@ -246,7 +315,7 @@ test_that("cruise_control() handles file names that are not in ASCII", {
     commit_all()
     expect_equal(get_step()$files, path)
     expect_equal(get_step()$committed$stage, "simple")
-    expect_equal(git("ls-tree", "-r", "-z", "--name-only", "HEAD", "--", path), path)
+    expect_equal(git("ls-tree", "-r", "--name-only", "HEAD", "--", path), path)
     expect_equal(git("status", "--porcelain"), character())
   })
 })
@@ -328,11 +397,16 @@ test_that("cruise_control() does not repeat a stage that was discarded", {
     expect_match(get_step()$text, "not from a stage", all = FALSE)
     git("checkout", "--quiet", "--", "DESCRIPTION")
 
+    # Also if there is less to convert than before
+    brio::write_lines("NULL", "R/pkg.R")
+    step <- get_step()
+    expect_null(step$committed)
+    expect_match(step$text, "not from a stage", all = FALSE)
+
     # Run after all
     brio::write_lines("#' `x`\nNULL", "R/pkg.R")
-    step <- get_step()
-    expect_equal(step$status, "done")
-    expect_equal(step$committed$stage, "simple")
+    commit_by_hand("simple")
+    expect_equal(get_step()$status, "done")
   })
 
   # A new branch is a new start
@@ -341,6 +415,29 @@ test_that("cruise_control() does not repeat a stage that was discarded", {
     git("checkout", "--quiet", "--", "R")
     git("checkout", "--quiet", "-b", "other")
     expect_equal(get_step()$status, "review")
+  })
+})
+
+test_that("cruise_control() can start again on a branch that was created again", {
+  with_package(r = "#' \\code{x}\nNULL", {
+    main <- git_head()$branch
+    git("checkout", "--quiet", "-b", "md")
+    get_step()
+    expect_equal(get_step()$status, "done")
+    git("checkout", "--quiet", main)
+    git("branch", "--quiet", "-D", "md")
+    git("checkout", "--quiet", "-b", "md")
+
+    step <- get_step()
+    expect_equal(step$status, "action")
+    command <- sub(".*start again.*`(unlink.*)`.*", "\\1", grep("start again", step$text, value = TRUE))
+    eval(parse(text = command))
+    expect_equal(get_step()$status, "review")
+    get_step()
+
+    # The commit counts, too
+    git("revert", "--no-edit", "HEAD")
+    expect_no_match(get_step()$text, "start again")
   })
 })
 
@@ -422,7 +519,7 @@ test_that("cruise_control() does not commit a stage that has failed", {
     get_step()
     # The stage before is committed
     error <- expect_error(get_step(fail_later), "The stage `full` failed half way")
-    expect_no_match(conditionMessage(error), "Nothing was committed")
+    expect_match(conditionMessage(error), "They are not committed, also not by the next call")
     expect_equal(git("rev-list", "--count", "HEAD"), "2")
   })
 
@@ -445,7 +542,8 @@ test_that("cruise_control() keeps the stage if the commit fails", {
     brio::write_lines("\\name{new}", "man/new.Rd")
     git("config", "user.useConfigOnly", "true")
     with_envvars(c(GIT_AUTHOR_EMAIL = NA, GIT_COMMITTER_EMAIL = NA, EMAIL = NA), {
-      expect_error(get_step(), "Could not commit the stage `simple`")
+      error <- expect_error(get_step(), "Could not commit the stage `simple`")
+      expect_match(conditionMessage(error), commit_command("simple"), fixed = TRUE)
     })
 
     # A hook, also one that asks for input
@@ -471,7 +569,8 @@ test_that("cruise_control() keeps what a hook has staged", {
     brio::write_lines("Other", "other.txt")
     git("add", "other.txt")
     dir.create(".git/hooks", showWarnings = FALSE)
-    brio::write_lines(c("#!/bin/sh", "echo '# Hook' >> R/pkg.R", "git add R/pkg.R"), ".git/hooks/pre-commit")
+    hook <- c("#!/bin/sh", "echo '# Hook' >> R/pkg.R", "echo Hook > '[h]ook.txt'", "git add R/pkg.R '[h]ook.txt'")
+    brio::write_lines(hook, ".git/hooks/pre-commit")
     Sys.chmod(".git/hooks/pre-commit", "755")
 
     expect_equal(get_step()$status, "done")
@@ -553,6 +652,7 @@ test_that("cruise_control() works for a package in a subdirectory, and in a work
     root <- getwd()
     setwd("sub")
     expect_equal(get_step()$files, "R/a.R")
+    expect_equal(git_changed(), "R/a.R")
     step <- get_step()
     expect_equal(step$status, "done")
     expect_equal(git("show", "--name-only", "--format=", "HEAD"), "sub/R/a.R")
@@ -598,6 +698,22 @@ test_that("cruise_control() lists converted links that need a decision", {
     step <- get_step()
     expect_equal(step$stage, "full")
     expect_equal(step$lines$text, c("#' [f()]", "#' `[f](x)`"))
+  })
+})
+
+test_that("cruise_control() does not convert nested markup, and lists it at the end", {
+  r <- c("#' \\code{f(\\code{x})} \\code{a}", "#' \\code{b}", "#' \\emph{a \\emph{b", "#' c} d} \\link{y}", "#' \\strong{\\emph{x}}", "NULL")
+  with_package(r = r, {
+    expect_equal(get_step()$stage, "simple")
+    expect_equal(brio::read_lines("R/pkg.R"), c(r[1], "#' `b`", r[3:4], "#' ***x***", "NULL"))
+    step <- get_step()
+    expect_equal(step$status, "done")
+    expect_equal(step$lines$line, c(1, 3, 4))
+    expect_match(step$text, "Nested markup was not converted", all = FALSE)
+
+    desc::desc_set("Config/roxygen2md/keep" = "full")
+    commit_all()
+    expect_equal(nrow(get_step()$lines), 0)
   })
 })
 
@@ -690,7 +806,7 @@ test_that("cruise_control() explains how to enable Markdown if a field is in the
     step <- get_step()
     expect_equal(step$status, "action")
     expect_equal(step$stage, "none")
-    expect_match(step$text, "Add `Config/roxygen2/markdown: TRUE`", all = FALSE)
+    expect_match(step$text, "Add `Config/roxygen2/markdown: TRUE` to `DESCRIPTION`", all = FALSE)
     expect_match(step$text, "convert nothing: `desc::desc_set(\"Config/roxygen2md/keep\", \"full\")`", fixed = TRUE, all = FALSE)
     expect_equal(git("status", "--porcelain"), character())
   })

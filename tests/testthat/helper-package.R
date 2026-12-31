@@ -13,7 +13,7 @@ package_description <- function(..., version = installed_roxygen2_version()) {
     "Package: pkg",
     "Version: 0.0.1",
     "Encoding: UTF-8",
-    paste0("Config/roxygen2/version: ", version),
+    paste0(if (has_roxygen2_config()) "Config/roxygen2/version: " else "RoxygenNote: ", version),
     ...
   )
 }
@@ -44,6 +44,9 @@ with_package <- function(code, r = "#' Title\nf <- function() NULL", description
   vars <- c(
     GIT_CONFIG_GLOBAL = if (.Platform$OS.type == "windows") "NUL" else "/dev/null",
     GIT_CONFIG_NOSYSTEM = "1",
+    # Before git 2.32
+    HOME = tempdir(),
+    XDG_CONFIG_HOME = NA,
     GIT_CONFIG_COUNT = NA,
     GIT_DIR = NA,
     GIT_WORK_TREE = NA,
@@ -66,6 +69,12 @@ with_package <- function(code, r = "#' Title\nf <- function() NULL", description
 commit_all <- function(message = "Commit", ...) {
   git("add", "--all")
   git("commit", "--quiet", "--allow-empty", "--message", message, ...)
+}
+
+# Runs the command from `commit_command()`
+commit_by_hand <- function(stage) {
+  git("add", "--", git_paths())
+  git("commit", "--quiet", "--message", commit_messages[[stage]], "--message", stage_line(stage), "--", git_paths("--with-tree=HEAD"))
 }
 
 # Calls `cruise_control()` without messages. `document` replaces `devtools::document()`, and does nothing by default.

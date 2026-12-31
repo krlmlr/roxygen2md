@@ -43,26 +43,33 @@ git_is_busy <- function() {
 # The paths that a stage changes, directly or through `devtools::document()`, which also generates the last two
 stage_paths <- c("DESCRIPTION", "NAMESPACE", "R", "man", "src/RcppExports.cpp", "src/cpp11.cpp")
 
-# Those that have files that git doesn't ignore
-git_paths <- function() {
-  stage_paths[map_lgl(stage_paths, function(path) length(git("ls-files", "--cached", "--others", "--exclude-standard", "--", path)) > 0)]
+# Those that have files that git doesn't ignore, with `"--with-tree=HEAD"` also those where all files were removed
+git_paths <- function(...) {
+  files <- git("ls-files", "--cached", "--others", "--exclude-standard", ..., "--", stage_paths)
+  stage_paths[map_lgl(stage_paths, function(path) any(files == path | startsWith(files, paste0(path, "/"))))]
 }
 
 # What is committed in these paths, commits elsewhere don't change this
 git_tree <- function() hash(git("ls-tree", "HEAD", "--", stage_paths))
 
 # Files with uncommitted changes, relative to the package
-git_changed <- function() {
-  unique(c(git_diff(), git_diff("--cached"), git("ls-files", "--others", "--exclude-standard", "--", git_paths())))
+git_changed <- function(paths = stage_paths) {
+  unique(c(git_diff(paths = paths), git_diff("--cached", paths = paths), git("ls-files", "--others", "--exclude-standard", "--", paths)))
 }
 
-# Files that are as in the last commit or gone, with something else in the index.
+# Files that are as in the last commit or gone, with something else in the index, or that were removed only there.
 # If a file has changes of its own, it was edited after `git add`, and the index has only an earlier version.
-git_only_staged <- function() setdiff(git_diff("--cached"), git_diff())
-
-git_diff <- function(...) {
-  git("diff", "--name-only", "--no-renames", "--no-ext-diff", "--relative", ..., "HEAD", "--", git_paths())
+git_only_staged <- function() {
+  removed <- intersect(git_diff("--cached", "--diff-filter=D"), git("ls-files", "--others", "--", stage_paths))
+  c(setdiff(git_diff("--cached"), git_diff()), removed)
 }
+
+git_diff <- function(..., paths = stage_paths) {
+  git("diff", "--name-only", "--no-renames", "--relative", ..., "HEAD", "--", paths)
+}
+
+# In the entire repository, relative to its root
+git_staged <- function() git("diff", "--cached", "--name-only", "--no-renames", "HEAD")
 
 # Evaluates `code` with these environment variables, `NA` unsets a variable
 with_envvars <- function(vars, code) {
