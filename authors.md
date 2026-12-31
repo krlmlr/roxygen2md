@@ -9,7 +9,7 @@
 ## Citation
 
 Source:
-[`DESCRIPTION`](https://github.com/r-lib/roxygen2md/blob/claude/release-1.0.2/DESCRIPTION)
+[`DESCRIPTION`](https://github.com/r-lib/roxygen2md/blob/main/DESCRIPTION)
 
 Müller K (2026). *roxygen2md: 'Roxygen' to 'Markdown'*. R package
 version 1.0.2, <https://roxygen2md.r-lib.org/>.
