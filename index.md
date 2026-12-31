@@ -100,11 +100,12 @@ Review the changes, and edit the files where needed.
 The next call commits the result to the current branch, with your edits, and runs the next stage, until nothing is left to convert.
 A branch of its own is a good place for this.
 
-`cruise_control()` goes through the stages described below, and skips those that would change nothing.
-It starts by updating the documentation to the installed version of roxygen2.
-It commits only changes in `DESCRIPTION`, `NAMESPACE`, `R` and `man` that belong to a stage.
+`cruise_control()` goes through the stages `"none"`, `"simple"` and `"full"` described below, and skips those that would change nothing.
+If the documentation is out of date, or was made with an older version of roxygen2, updating it is a stage of its own that comes first.
+It commits only changes that belong to a stage, in `DESCRIPTION`, `NAMESPACE`, `R`, `man`, `src/RcppExports.cpp` and `src/cpp11.cpp`.
 Before each commit, it runs `devtools::document()`, and stops if this changes a file.
 It does not repeat a stage that you have undone, but asks what to do.
+It needs a version of roxygen2 that is not older than the one in `DESCRIPTION`.
 A field in `DESCRIPTION` keeps Rd markup on purpose, see `?cruise_control`.
 The function also returns a list, for use in a program, and each call can run in a new R session.
 
