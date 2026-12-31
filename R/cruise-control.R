@@ -69,44 +69,52 @@ cruise_control <- function() {
     cli::cli_abort("{.fn cruise_control} must be called in the directory of a package, {.path {getwd()}} is none.")
   }
 
-  step <- with_project(code = cruise_control_local(), quiet = TRUE)
-  inform_text(step$text)
-  invisible(step)
+  shown <- character()
+  withCallingHandlers(
+    invisible(with_project(code = cruise_control_local(), quiet = TRUE)),
+    # Keeps the messages from roxygen2 that matter, documenting twice in a call repeats them
+    message = function(cnd) {
+      text <- cli::ansi_strip(conditionMessage(cnd))
+      if (text %in% shown || grepl("^(Writing|. (Updating|Loading)) ", text)) {
+        tryInvokeRestart("muffleMessage")
+      }
+      shown <<- c(shown, text)
+    }
+  )
 }
 
 cruise_control_local <- function() {
-  invalid <- find_invalid_files()
-  if (length(invalid) > 0) {
-    return(new_step("action", "encoding", c(
-      "!" = paste0("Not in UTF-8: ", code_list(invalid)),
-      ">" = paste0("Find out the encoding of each file, and convert only these by hand. ", then_next)
-    )))
-  }
-
   # A package in a directory that the repository ignores is not under version control
   use_git <- length(git("ls-files", "--cached", "--others", "--exclude-standard", "--", "DESCRIPTION")) > 0
   committed <- NULL
-  if (use_git) {
-    step <- check_repository()
-    if (is.null(step) && length(git_changed()) > 0) {
-      stage <- find_waiting_stage()
-      step <- check_changes(stage)
-      if (is.null(step)) {
-        committed <- commit_stage(stage)
-        # A hook can change files
-        step <- if (length(git_changed()) > 0) check_changes(NULL)
-      }
-    }
-    if (!is.null(step)) {
-      step["committed"] <- list(committed)
-      return(step)
+  step <- check_package(use_git)
+  if (is.null(step) && use_git && length(git_changed()) > 0) {
+    stage <- find_waiting_stage()
+    step <- check_changes(stage)
+    if (is.null(step)) {
+      committed <- commit_stage(stage)
+      # At once, the next stage can fail
+      inform(committed$text)
+      # A hook can change files
+      step <- if (length(git_changed()) > 0) check_changes(NULL)
     }
   }
+  step <- step %||% next_stage(use_git)
+  inform(step$text)
 
+  step["committed"] <- list(committed[c("stage", "hash", "message")])
+  step$text <- c(committed$text, step$text)
+  step
+}
+
+next_stage <- function(use_git) {
   todo <- find_stage()
   advice <- if (identical(todo$stage, "none")) markdown_advice()
-  step <- if (is.null(todo)) {
-    step_done()
+  if (is.null(todo)) {
+    new_step("done", text = c(
+      v = "Done, nothing is left to convert",
+      i = "Rd markup that is left does not always need converting, `roxygen2md::find_rd()` lists it."
+    ))
   } else if (!is.null(advice)) {
     new_step("action", "none", c(
       "!" = "A field in `DESCRIPTION` is in the way of enabling Markdown",
@@ -118,22 +126,18 @@ cruise_control_local <- function() {
   } else {
     run_stage(todo, use_git)
   }
-  step["committed"] <- list(committed)
-  step
 }
 
-new_step <- function(status, stage, text, files = character(), lines = empty_lines()) {
+new_step <- function(status, stage = NA_character_, text, files = character(), lines = empty_lines()) {
   list(status = status, stage = stage, text = text, files = files, lines = lines, committed = NULL)
 }
 
 # Stages -----------------------------------------------------------------------
 
-# In this order, except for `"document"`, which comes first and depends on the version of roxygen2
-stages <- c("encoding", "none", "simple", "full")
+stages <- c("document", "none", "simple", "full")
 
 commit_messages <- c(
-  document = "docs: Update documentation with current roxygen2",
-  encoding = "chore: Declare the encoding",
+  document = "docs: Update the documentation",
   none = "docs: Enable Markdown in roxygen2 comments",
   simple = "docs: Convert simple Rd markup to Markdown",
   full = "docs: Convert Rd links to Markdown"
@@ -147,12 +151,12 @@ find_stage <- function() {
     return(NULL)
   }
 
-  for (stage in setdiff(stages, if (keep %in% "simple") "simple")) {
+  for (stage in setdiff(stages, c("document", if (keep %in% "simple") "simple"))) {
     lines <- find_work(stage)
     if (nrow(lines) > 0) {
       # Documenting comes first, but only if there is anything else to do
-      stage <- if (is_roxygen2_newer()) "document" else stage
-      return(list(stage = stage, lines = if (stage == "document") find_work(stage) else lines))
+      first <- find_work("document")
+      return(if (nrow(first) > 0) list(stage = "document", lines = first) else list(stage = stage, lines = lines))
     }
   }
 }
@@ -160,8 +164,8 @@ find_stage <- function() {
 # The lines that a stage converts. For the other stages, one line stands for the change in `DESCRIPTION`.
 find_work <- function(stage) {
   is_needed <- switch(stage,
-    document = is_roxygen2_newer(),
-    encoding = !is_encoding_declared(),
+    # roxygen2 needs the encoding
+    document = compare_roxygen2() == 1 || !is_encoding_declared(),
     none = !is_roxygen_field_markdown(),
     return(find_pending(stage))
   )
@@ -176,18 +180,16 @@ find_pending <- function(scope) {
 run_stage <- function(todo, use_git) {
   stage <- todo$stage
   old <- hash_files()
+  is_declared <- is_encoding_declared()
 
   tryCatch(
     {
-      if (stage %in% c("document", "encoding") && !is_encoding_declared()) {
+      if (!is_encoding_declared()) {
         desc::desc_set("Encoding", "UTF-8")
       } else if (stage == "none") {
         add_roxygen_field()
       } else if (stage %in% c("simple", "full")) {
-        changed <- transform_lines(unique(todo$lines$file), function(text, path) convert_lines(text, stage, path), verbose = FALSE)
-        if (anyNA(changed)) {
-          cli::cli_abort("Could not convert {.file {names(changed)[is.na(changed)]}}.")
-        }
+        transform_lines(unique(todo$lines$file), function(text, path) convert_lines(text, stage, path), verbose = FALSE)
       }
       document_package()
 
@@ -198,7 +200,7 @@ run_stage <- function(todo, use_git) {
     },
     error = function(cnd) {
       files <- find_changed_files(old)
-      abort_text(cnd, c(
+      abort(parent = cnd, call = NULL, message = c(
         paste0("The stage `", stage, "` failed half way."),
         i = if (length(files) == 0) "No file has changed." else paste0("Files that have changed: ", code_list(files), "."),
         i = if (use_git) "Nothing was committed, and the next call will not commit these changes.",
@@ -223,7 +225,6 @@ run_stage <- function(todo, use_git) {
   count <- cli::pluralize("{nrow(todo$lines)} line{?s} in {length(unique(todo$lines$file))} file{?s}")
   title <- switch(stage,
     document = paste0("Updated the documentation with roxygen2 ", installed_roxygen2_version()),
-    encoding = "Declared the encoding in `DESCRIPTION`",
     none = "Enabled Markdown in `DESCRIPTION`",
     simple = paste0("Converted simple markup, such as `\\code{}` and `\\emph{}`: ", count),
     full = paste0("Converted links: ", count)
@@ -232,6 +233,7 @@ run_stage <- function(todo, use_git) {
   new_step("review", stage, files = files, lines = lines %||% empty_lines(), text = c(
     v = title,
     i = paste0("Changed files: ", code_list(files), "."),
+    i = if (!is_declared) "`DESCRIPTION` now declares the encoding, all files are in UTF-8.",
     set_names(as.character(review_hints(stage)), "!"),
     format_lines(lines),
     if (use_git) {
@@ -291,14 +293,13 @@ review_hints <- function(stage) {
 step_undone <- function(todo) {
   stage <- todo$stage
   command <- switch(stage,
-    document = "devtools::document()",
-    encoding = "desc::desc_set(\"Encoding\", \"UTF-8\")",
+    document = paste0(if (!is_encoding_declared()) "desc::desc_set(\"Encoding\", \"UTF-8\"); ", "devtools::document()"),
     paste0("roxygen2md::roxygen2md(\"", stage, "\")")
   )
   lines <- todo$lines[!is.na(todo$lines$line), ]
   new_step("action", stage, lines = lines, text = c(
     "!" = paste0("The stage `", stage, "` has already run, and is needed again"),
-    i = "Its changes were discarded or reverted, or there is new markup. It does not run a second time without your decision.",
+    i = "Its changes were undone, or there is something new to do. It does not run a second time without your decision.",
     format_lines(lines),
     ">" = paste0("To run it after all: `", command, "`, then review and commit the changes."),
     ">" = paste0("To skip it for good: ", keep_command(if (stage == "simple") "simple" else "full"), ", then commit `DESCRIPTION`."),
@@ -306,29 +307,18 @@ step_undone <- function(todo) {
   ))
 }
 
-step_done <- function() {
-  left <- find_lines(find_source_files(), function(text, path) get_roxy_lines(text) & lengths(find_macros(text)) > 0)
-  macros <- unique(unlist(find_macros(left$text)))
-  new_step("done", NA_character_, lines = left, text = c(
-    v = "Done, nothing is left to convert",
-    if (nrow(left) > 0) {
-      c(
-        i = paste0("These macros remain: ", code_list(paste0("\\", macros), Inf), "."),
-        i = paste0(
-          "Optionally, convert some of them by hand, such as lists, line breaks with `\\cr`, or nested code and links. ",
-          "Others, such as `\\eqn{}`, `\\describe{}` or `\\dontrun{}`, are right as they are."
-        ),
-        format_lines(left)
-      )
-    }
-  ))
-}
-
 # Uncommitted changes ----------------------------------------------------------
 
-check_repository <- function() {
-  head <- git_head()
-  text <- if (git_is_busy()) {
+check_package <- function(use_git) {
+  invalid <- find_invalid_files()
+  head <- if (use_git) git_head()
+  text <- if (length(invalid) > 0) {
+    paste0("Not in UTF-8, find out the encoding of each file, and convert only these by hand: ", code_list(invalid))
+  } else if (compare_roxygen2() == -1) {
+    paste0("Update roxygen2, version ", installed_roxygen2_version(), " is older than the version in `DESCRIPTION` and would downgrade the documentation")
+  } else if (!use_git) {
+    NULL
+  } else if (git_is_busy()) {
     "Finish or abort the merge, rebase, or similar operation in this repository first"
   } else if (head$commit == "(initial)") {
     "Commit the package before the conversion"
@@ -336,7 +326,7 @@ check_repository <- function() {
     "No branch is checked out, create or switch to one first"
   }
   if (!is.null(text)) {
-    new_step("action", NA_character_, c("!" = text, ">" = then_next))
+    new_step("action", text = c("!" = text, ">" = then_next))
   }
 }
 
@@ -349,7 +339,7 @@ check_changes <- function(stage) {
   )
   changed <- paste0("Uncommitted changes in ", code_list(git_changed()))
 
-  if (is_roxygen2_newer()) {
+  if (compare_roxygen2() == 1) {
     # Documenting is a stage of its own then
     why <- "`devtools::document()` was not run, because the installed roxygen2 is newer than the version in `DESCRIPTION`. Its changes would mix with yours."
     return(new_step("action", stage %||% NA_character_, c("!" = changed, i = why, by_hand)))
@@ -357,7 +347,7 @@ check_changes <- function(stage) {
 
   old <- hash_files()
   tryCatch(document_package(), error = function(cnd) {
-    abort_text(cnd, c(
+    abort(parent = cnd, call = NULL, message = c(
       "`devtools::document()` failed with the uncommitted changes.",
       i = "Nothing was committed. Fix this, and call `cruise_control()` again."
     ))
@@ -371,7 +361,7 @@ check_changes <- function(stage) {
       ">" = paste0("Look at these changes. ", then_next)
     ))
   } else if (is.null(stage)) {
-    new_step("action", NA_character_, c("!" = changed, i = "They are not from a stage that waits for a commit.", by_hand))
+    new_step("action", text = c("!" = changed, i = "They are not from a stage that waits for a commit.", by_hand))
   }
 }
 
@@ -384,7 +374,7 @@ commit_stage <- function(stage) {
       git("commit", "--quiet", "--message", commit_messages[[stage]], "--message", stage_line(stage), "--", paths)
     },
     error = function(cnd) {
-      abort_text(cnd, c(
+      abort(parent = cnd, call = NULL, message = c(
         paste0("Could not commit the stage `", stage, "`."),
         i = "All changes are still there. Fix the cause, and call `cruise_control()` again.",
         i = paste0("Or set them aside: ", stash_command(), ".")
@@ -392,84 +382,66 @@ commit_stage <- function(stage) {
     }
   )
 
-  committed <- list(stage = stage, hash = git("rev-parse", "--short", "HEAD"), message = commit_messages[[stage]])
-  # At once, the next stage can fail
-  inform_text(c(v = paste0(
-    "Committed ", committed$hash, " \"", committed$message, "\", to undo: `git revert --no-edit ", committed$hash, "`"
-  )))
-  committed
+  hash <- git("rev-parse", "--short", "HEAD")
+  message <- commit_messages[[stage]]
+  list(stage = stage, hash = hash, message = message, text = c(
+    v = paste0("Committed ", hash, " \"", message, "\", to undo: `git revert --no-edit ", hash, "`")
+  ))
 }
 
 # Stages that have run ---------------------------------------------------------
 
-# A file in the git directory has a line for each stage: commit and branch where it ran, number of lines from `find_work()`, and label.
+# A file in the git directory has a line for each stage: what was committed and the branch where it ran, number of lines from `find_work()`, and stage.
 log_path <- function() {
   git("rev-parse", "--git-path", paste0("roxygen2md-", desc::desc_get("Package")[[1]]))
 }
 
 log_stage <- function(todo) {
-  head <- git_head()
-  cat(head$commit, head$branch, nrow(todo$lines), stage_label(todo$stage), "\n", file = log_path(), append = TRUE)
+  cat(git_tree(), git_head()$branch, nrow(todo$lines), todo$stage, "\n", file = log_path(), append = TRUE)
 }
 
 read_log <- function() {
   path <- log_path()
   log <- if (file.exists(path)) strsplit(readLines(path), " ", fixed = TRUE)
-  map(log, set_names, c("commit", "branch", "lines", "label"))
-}
-
-# Documenting is needed again with each new version of roxygen2
-stage_label <- function(stage) {
-  if (stage == "document") paste0("document-", installed_roxygen2_version()) else stage
+  map(log, set_names, c("tree", "branch", "lines", "stage"))
 }
 
 # In the message of a commit, for clones and merged branches
 stage_line <- function(stage) {
-  paste("Roxygen2md-Stage:", desc::desc_get("Package")[[1]], if (!is.null(stage)) stage_label(stage))
+  paste("Roxygen2md-Stage:", desc::desc_get("Package")[[1]], stage)
 }
 
 # The stage that the uncommitted changes are from, or `NULL`
 find_waiting_stage <- function() {
   log <- read_log()
   last <- if (length(log) > 0) log[[length(log)]]
-  if (is.null(last) || last[["commit"]] != git_head()$commit) {
+  if (is.null(last) || last[["tree"]] != git_tree()) {
     return(NULL)
   }
-  stage <- sub("-.*", "", last[["label"]])
   # Otherwise, all of it was discarded, and these are other changes
-  if (nrow(find_work(stage)) < as.integer(last[["lines"]])) stage
+  if (nrow(find_work(last[["stage"]])) < as.integer(last[["lines"]])) last[["stage"]]
 }
 
 has_run <- function(stage) {
   branch <- git_head()$branch
-  logged <- map(read_log(), function(x) if (x[["branch"]] == branch) x[["label"]])
+  logged <- map(read_log(), function(x) if (x[["branch"]] == branch) x[["stage"]])
   start <- stage_line(NULL)
   message <- trimws(git("rev-list", "--format=%B", paste0("--grep=", start), "HEAD"))
   committed <- substring(message[startsWith(message, start)], nchar(start) + 1)
 
-  # Later stages build on earlier ones
-  labels <- if (stage == "document") stage_label(stage) else stages[seq(match(stage, stages), length(stages))]
-  any(labels %in% c(unlist(logged), committed))
+  # The conversions build on each other
+  later <- if (stage == "document") stage else stages[seq(match(stage, stages), length(stages))]
+  any(later %in% c(unlist(logged), committed))
 }
 
 # Package ----------------------------------------------------------------------
 
-document_package <- function() {
-  withCallingHandlers(
-    devtools::document(proj_get()),
-    # Keeps the messages that matter visible
-    message = function(cnd) {
-      if (grepl("^(Writing|. (Updating|Loading)) ", cli::ansi_strip(conditionMessage(cnd)))) {
-        tryInvokeRestart("muffleMessage")
-      }
-    }
-  )
-}
+document_package <- function() devtools::document(proj_get())
 
 # The contents of all files that a stage can change
 hash_files <- function() {
-  files <- c("DESCRIPTION", "NAMESPACE", dir(c("R", "man"), recursive = TRUE, full.names = TRUE))
-  files <- files[file.exists(files)]
+  files <- c(stage_paths, dir(stage_paths, recursive = TRUE, full.names = TRUE))
+  files <- files[file.exists(files) & !dir.exists(files)]
   set_names(hash_file(files), files)
 }
 
@@ -495,12 +467,13 @@ is_encoding_declared <- function() {
 
 installed_roxygen2_version <- function() getNamespaceVersion("roxygen2")[[1]]
 
-# An older roxygen2 leaves the version in `DESCRIPTION` alone, documenting would not lead anywhere
-is_roxygen2_newer <- function() {
+# Is the installed roxygen2 newer (1) or older (-1) than the version that has documented the package?
+compare_roxygen2 <- function() {
   # Since roxygen2 8.0.0, the version is in the first of these fields
   fields <- desc::desc_get(c("Config/roxygen2/version", "RoxygenNote"))
   current <- package_version(trimws(fields[!is.na(fields)][1]), strict = FALSE)
-  is.na(current) || current < installed_roxygen2_version()
+  installed <- installed_roxygen2_version()
+  if (is.na(current)) 1 else (installed > current) - (installed < current)
 }
 
 empty_lines <- function() {
@@ -515,14 +488,6 @@ find_lines <- function(files, fun) {
     tibble::tibble(file = rep(path, length(line)), line = line, text = text[line])
   })
   do.call(rbind, c(list(empty_lines()), lines))
-}
-
-# Macros with an argument, and the common ones without
-find_macros <- function(text) {
-  regmatches(
-    text,
-    gregexpr("(?<=(?<!\\\\)\\\\)(?:(?:cr|dots|item|ldots|R|tab)\\b|[a-zA-Z0-9]+(?= *[\\[{]))", text, perl = TRUE)
-  )
 }
 
 is_generated <- function(files) {
@@ -559,21 +524,6 @@ format_lines <- function(lines, max = 50) {
     text <- c(text[seq_len(max)], paste0("More lines, see `lines` in the returned list: ", paste0(names(more), " (", more, ")", collapse = ", ")))
   }
   set_names(text, rep(" ", length(text)))
-}
-
-inform_text <- function(text) {
-  # Commands and locations must stay on one line
-  local_options(cli.width = 10000L)
-  cli::cli_inform(escape_braces(text))
-}
-
-abort_text <- function(cnd, text) {
-  local_options(cli.width = 10000L)
-  cli::cli_abort(escape_braces(text), parent = cnd, call = NULL)
-}
-
-escape_braces <- function(x) {
-  gsub("}", "}}", gsub("{", "{{", x, fixed = TRUE), fixed = TRUE)
 }
 
 code_list <- function(x, max = 10) {

@@ -22,8 +22,8 @@ with_agent <- function(code, ...) {
   with_envvars(vars, code)
 }
 
-# By default, the package needs a newer roxygen2 than any that is installed, and `cruise_control()` skips the stage `"document"`
-package_description <- function(..., version = "99.0.0") {
+# By default, the package was documented with the installed version of roxygen2, and `cruise_control()` skips the stage `"document"`
+package_description <- function(..., version = installed_roxygen2_version()) {
   c(
     "Package: pkg",
     "Version: 0.0.1",

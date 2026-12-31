@@ -17,14 +17,14 @@ git <- function(...) {
   do.call(Sys.setenv, as.list(vars))
 
   args <- c("-c", "core.quotepath=off", ...)
-  out <- suppressWarnings(system2("git", shQuote(args), stdout = TRUE, stderr = stderr, input = character()))
+  out <- suppressWarnings(system2("git", shQuote(args), stdout = TRUE, stderr = stderr))
   if (!is.null(attr(out, "status"))) {
     message <- readLines(stderr, warn = FALSE)
     if (any(grepl("not a git repository", message, fixed = TRUE))) {
       return(NULL)
     }
     command <- paste(c("git", ...), collapse = " ")
-    cli::cli_abort(c("{.code {command}} failed.", set_names(escape_braces(message), rep("x", length(message)))))
+    abort(c(paste0("`", command, "` failed."), set_names(message, rep("x", length(message)))))
   }
 
   # brio drops Windows line endings, too
@@ -46,11 +46,16 @@ git_is_busy <- function() {
   any(file.exists(git("rev-parse", rbind("--git-path", files))))
 }
 
-# The paths that a conversion touches, directly or through `devtools::document()`, if they have files that git doesn't ignore
+# The paths that a stage changes, directly or through `devtools::document()`, which also generates the last two
+stage_paths <- c("DESCRIPTION", "NAMESPACE", "R", "man", "src/RcppExports.cpp", "src/cpp11.cpp")
+
+# Those that have files that git doesn't ignore
 git_paths <- function() {
-  paths <- c("DESCRIPTION", "NAMESPACE", "R", "man")
-  paths[map_lgl(paths, function(path) length(git("ls-files", "--cached", "--others", "--exclude-standard", "--", path)) > 0)]
+  stage_paths[map_lgl(stage_paths, function(path) length(git("ls-files", "--cached", "--others", "--exclude-standard", "--", path)) > 0)]
 }
+
+# What is committed in these paths, commits elsewhere don't change this
+git_tree <- function() hash(git("ls-tree", "HEAD", "--", stage_paths))
 
 # Files with uncommitted changes, relative to the package
 git_changed <- function() {

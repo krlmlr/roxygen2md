@@ -12,14 +12,16 @@ test_that("cruise_control() leads through a whole conversion", {
     expect_equal(step$files, "DESCRIPTION")
     expect_null(step$committed)
     expect_equal(desc::desc_get("Encoding")[[1]], "UTF-8")
+    expect_match(step$text, "now declares the encoding", all = FALSE)
     expect_equal(git("rev-list", "--count", "HEAD"), "1")
 
     step <- get_step()
     expect_equal(step$stage, "none")
     expect_equal(step$committed$stage, "document")
-    expect_equal(step$committed$message, "docs: Update documentation with current roxygen2")
+    expect_equal(step$committed$message, "docs: Update the documentation")
+    expect_match(step$text[1], "^Committed .*: Update the documentation")
     expect_equal(step$committed$hash, git("rev-parse", "--short", "HEAD"))
-    expect_equal(git("log", "-1", "--format=%B")[3], "Roxygen2md-Stage: pkg document-8.0.1")
+    expect_equal(git("log", "-1", "--format=%B")[3], "Roxygen2md-Stage: pkg document")
 
     step <- get_step()
     expect_equal(step$stage, "simple")
@@ -42,8 +44,8 @@ test_that("cruise_control() leads through a whole conversion", {
     expect_equal(step$status, "done")
     expect_equal(step$stage, NA_character_)
     expect_equal(step$committed$stage, "full")
-    expect_equal(step$lines$line, 2)
-    expect_match(step$text, "eqn", all = FALSE)
+    expect_equal(nrow(step$lines), 0)
+    expect_match(step$text, "find_rd()", fixed = TRUE, all = FALSE)
     expect_equal(git("status", "--porcelain"), character())
 
     expect_equal(get_step()$status, "done")
@@ -99,10 +101,28 @@ test_that("cruise_control() asks to commit changes that are not from a stage", {
     expect_equal(git("rev-list", "--count", "HEAD"), "1")
 
     # Not if it would do more than expected
-    local_mocked_bindings(is_roxygen2_newer = function() TRUE)
+    local_mocked_bindings(compare_roxygen2 = function() 1)
     step <- get_step(function() stop("Oops"))
     expect_equal(step$status, "action")
     expect_match(step$text, "is newer than the version", all = FALSE)
+  })
+})
+
+test_that("cruise_control() commits generated C++ files with the R files", {
+  with_package(r = "#' \\code{x}\nNULL", {
+    dir.create("src")
+    generated <- c("src/RcppExports.cpp", "src/cpp11.cpp")
+    document <- function() for (path in c(generated, "src/other.cpp")) brio::write_lines("// Generated", path)
+    step <- get_step(document)
+    expect_setequal(step$files, c("R/pkg.R", generated))
+    expect_match(step$text, "git stash .* src/RcppExports.cpp src/cpp11.cpp`", all = FALSE)
+
+    # Also a part of the check
+    expect_equal(get_step(function() brio::write_lines("// New", generated[[1]]))$files, generated[[1]])
+
+    expect_equal(get_step()$status, "done")
+    expect_setequal(git("show", "--name-only", "--format=", "HEAD"), c("R/pkg.R", generated))
+    expect_equal(git("status", "--porcelain"), "?? src/other.cpp")
   })
 })
 
@@ -131,6 +151,46 @@ test_that("cruise_control() goes on after a commit by hand", {
     step <- get_step()
     expect_equal(step$status, "action")
     expect_match(step$text, "not from a stage", all = FALSE)
+  })
+})
+
+test_that("cruise_control() goes on after a commit elsewhere, and an amended message", {
+  with_package(r = "#' \\code{x}\nNULL", {
+    get_step()
+    brio::write_lines("Notes", "notes.txt")
+    git("add", "notes.txt")
+    git("commit", "--quiet", "--message", "Notes")
+    git("commit", "--quiet", "--amend", "--message", "Add notes")
+    expect_equal(get_step()$committed$stage, "simple")
+  })
+})
+
+test_that("cruise_control() converts two packages in one repository in turns", {
+  with_package(git = FALSE, {
+    skip_if(!nzchar(Sys.which("git")), "git is not installed")
+    root <- getwd()
+    packages <- c("a", "b")
+    for (package in packages) {
+      dir.create(file.path(package, "R"), recursive = TRUE)
+      brio::write_lines(sub("pkg", package, package_description("Roxygen: list(markdown = TRUE)")), file.path(package, "DESCRIPTION"))
+      brio::write_lines("#' \\code{x} \\link{y}\nNULL", file.path(package, "R/a.R"))
+    }
+    git("init", "--quiet")
+    commit_all()
+
+    in_turns <- function() {
+      steps <- map(packages, function(package) {
+        setwd(file.path(root, package))
+        get_step()
+      })
+      setwd(root)
+      steps
+    }
+    expect_equal(map_chr(in_turns(), function(x) x$stage), c("simple", "simple"))
+    steps <- in_turns()
+    expect_equal(map_chr(steps, function(x) x$stage), c("full", "full"))
+    expect_equal(map_chr(steps, function(x) x$committed$stage), c("simple", "simple"))
+    expect_equal(map_chr(in_turns(), function(x) x$status), c("done", "done"))
   })
 })
 
@@ -224,9 +284,7 @@ test_that("cruise_control() keeps markup according to DESCRIPTION", {
 
     brio::write_lines(r, "R/pkg.R")
     desc::desc_set("Config/roxygen2md/keep" = "full")
-    step <- get_step()
-    expect_equal(step$status, "done")
-    expect_equal(step$lines$line, 1:4)
+    expect_equal(get_step()$status, "done")
   })
 })
 
@@ -245,9 +303,6 @@ test_that("cruise_control() does not commit a stage that has failed", {
   with_package(r = "#' \\code{x}\nNULL", {
     # Without an end
     expect_error(get_step(function() brio::write_lines("#' \\code{x}\nNULL", "R/pkg.R")), "failed half way.*No file has changed")
-
-    local_mocked_bindings(transform_lines = function(path, ...) c("R/{pkg}.R" = NA))
-    expect_error(get_step(), "failed half way")
   })
 })
 
@@ -291,6 +346,19 @@ test_that("cruise_control() needs a branch with a commit, and no merge in progre
 
     git("checkout", "--quiet", "--detach")
     expect_match(get_step()$text, "No branch", all = FALSE)
+  })
+})
+
+test_that("cruise_control() does not run with an older roxygen2", {
+  with_package(r = "#' \\code{x}\nNULL", description = package_description(version = "99.0.0"), {
+    step <- get_step(function() stop("Oops"))
+    expect_equal(step$status, "action")
+    expect_match(step$text, "Update roxygen2", all = FALSE)
+    expect_equal(git("status", "--porcelain"), character())
+
+    # Also not for the check
+    brio::write_lines("NULL", "R/new.R")
+    expect_match(get_step(function() stop("Oops"))$text, "Update roxygen2", all = FALSE)
   })
 })
 
@@ -365,9 +433,11 @@ test_that("code_list() shortens long lists", {
 })
 
 test_that("cruise_control() prints lines as they are, and not too many", {
-  with_package(git = FALSE, r = c("#' \\item{x} {.file y}", rep("#' \\item{x}", 50), "NULL"), {
+  with_package(r = c("#' \\code{x}   {.file y} {z} {{a", rep("#' \\code{x}", 50), "NULL"), {
+    get_step()
+    git("checkout", "--quiet", "--", "R")
     messages <- capture_messages(expect_invisible(cruise_control()))
-    expect_match(messages, "R/pkg.R:1: #' \\item{x} {.file y}", fixed = TRUE)
+    expect_match(messages, "R/pkg.R:1: #' \\code{x}   {.file y} {z} {{a", fixed = TRUE)
     expect_match(messages, "More lines, see `lines` in the returned list: R/pkg.R (1)", fixed = TRUE)
   })
 })
@@ -380,15 +450,6 @@ test_that("cruise_control() finishes without markup, and without roxygen2 commen
   })
   with_package(r = "f <- function() NULL", description = package_description(), {
     expect_equal(get_step()$status, "done")
-  })
-})
-
-test_that("cruise_control() lists macros without arguments at the end", {
-  with_package(r = c("#' a\\cr", "#' b \\\\cr \\n", "#' \\itemize{", "NULL"), {
-    step <- get_step()
-    expect_equal(step$status, "done")
-    expect_equal(step$lines$line, c(1, 3))
-    expect_match(step$text, "`\\cr`, `\\itemize`", fixed = TRUE, all = FALSE)
   })
 })
 
@@ -424,27 +485,23 @@ test_that("cruise_control() leaves generated files alone", {
 test_that("cruise_control() declares the encoding, but does not convert files", {
   description <- setdiff(package_description("Roxygen: list(markdown = TRUE)"), "Encoding: UTF-8")
   latin1 <- as.raw(c(0x23, 0x27, 0x20, 0xe4, 0x0a))
-  with_package(description = description, {
+  with_package(description = description, r = "#' \\code{x}\nNULL", {
     step <- get_step()
     expect_equal(step$status, "review")
-    expect_equal(step$stage, "encoding")
+    expect_equal(step$stage, "document")
     expect_equal(desc::desc_get("Encoding")[[1]], "UTF-8")
-    expect_equal(get_step()$committed$stage, "encoding")
 
-    writeBin(latin1, "R/pkg.R")
-    step <- get_step()
-    expect_equal(step$status, "action")
-    expect_equal(step$stage, "encoding")
-    expect_match(step$text, "Not in UTF-8: `R/pkg.R`", all = FALSE)
-    expect_equal(readBin("R/pkg.R", "raw", 10), latin1)
-  })
-  with_package(description = description, {
-    get_step()
     git("checkout", "--quiet", "--", "DESCRIPTION")
-    expect_match(get_step()$text, "desc_set(\"Encoding\", \"UTF-8\")", fixed = TRUE, all = FALSE)
+    expect_match(get_step()$text, "desc_set(\"Encoding\", \"UTF-8\"); devtools::document()", fixed = TRUE, all = FALSE)
 
-    writeBin(latin1, "man/f.Rd")
-    expect_match(get_step()$text, "Not in UTF-8: `man/f.Rd`", all = FALSE)
+    for (path in c("man/f.Rd", "R/pkg.R")) {
+      writeBin(latin1, path)
+      step <- get_step()
+      expect_equal(step$status, "action")
+      expect_match(step$text, paste0("Not in UTF-8.*: `", path, "`"), all = FALSE)
+      expect_equal(readBin(path, "raw", 10), latin1)
+      unlink(path)
+    }
   })
 })
 
@@ -461,11 +518,11 @@ test_that("cruise_control() explains how to enable Markdown if a field is in the
   })
 })
 
-test_that("cruise_control() asks before it documents again with the same version", {
+test_that("cruise_control() asks before it documents again", {
   document <- function() desc::desc_set("Config/roxygen2/version" = "8.0.0")
 
   for (field in c("RoxygenNote: 7.3.3", "Language: en")) {
-    with_package(description = c("Package: pkg", "Encoding: UTF-8", field), {
+    with_package(r = "#' \\code{x}\nNULL", description = c("Package: pkg", "Encoding: UTF-8", field), {
       local_mocked_bindings(installed_roxygen2_version = function() "8.0.0")
       expect_equal(get_step(document)$stage, "document")
       git("checkout", "--quiet", "--", "DESCRIPTION")
@@ -473,9 +530,6 @@ test_that("cruise_control() asks before it documents again with the same version
       expect_equal(step$status, "action")
       expect_equal(nrow(step$lines), 0)
       expect_match(step$text, "`devtools::document()`", fixed = TRUE, all = FALSE)
-
-      local_mocked_bindings(installed_roxygen2_version = function() "8.0.1")
-      expect_equal(get_step(function() desc::desc_set("Config/roxygen2/version" = "8.0.1"))$status, "review")
     })
   }
 })
