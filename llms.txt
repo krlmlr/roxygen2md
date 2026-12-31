@@ -174,9 +174,8 @@ Encoding: UTF-8
 ```
 
 If you use a different encoding, please recode your files with
-[`recode`](https://manpages.ubuntu.com/manpages/noble/man1/recode.1.html)
-or a similar tool and update the `Encoding` field before proceeding.
-Example:
+[`recode`](https://linux.die.net/man/1/recode) or a similar tool and
+update the `Encoding` field before proceeding. Example:
 
 ``` sh
 recode latin1..utf8 R/*
