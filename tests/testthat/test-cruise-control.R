@@ -463,12 +463,31 @@ test_that("cruise_control() stops if git fails", {
 test_that("git() returns NULL without a repository or without git", {
   with_package(git = FALSE, {
     skip_if(!nzchar(Sys.which("git")), "git is not installed")
-    with_envvars(c(GPG_TTY = "tty"), {
+    with_envvars(c(GPG_TTY = "tty", LANGUAGE = NA), {
       expect_null(git("rev-parse", "--git-dir"))
       expect_equal(Sys.getenv("GPG_TTY"), "tty")
+      expect_equal(Sys.getenv("LANGUAGE", unset = NA), NA_character_)
     })
     with_envvars(c(PATH = tempfile()), expect_null(git("--version")))
   })
+})
+
+test_that("with_package() is independent of the environment", {
+  dir <- normalizePath(tempdir())
+  vars <- c(
+    GIT_DIR = file.path(dir, "elsewhere"),
+    GIT_WORK_TREE = dir,
+    GIT_INDEX_FILE = file.path(dir, "index"),
+    GIT_CONFIG_COUNT = "2",
+    GIT_CONFIG_KEY_0 = "commit.gpgSign", GIT_CONFIG_VALUE_0 = "true",
+    GIT_CONFIG_KEY_1 = "gpg.program", GIT_CONFIG_VALUE_1 = "none"
+  )
+  with_envvars(vars, with_package(r = "#' \\code{x}\nNULL", {
+    expect_equal(git("rev-parse", "--git-dir"), ".git")
+    expect_equal(get_step()$stage, "simple")
+    expect_equal(get_step()$status, "done")
+  }))
+  expect_false(any(file.exists(vars[c("GIT_DIR", "GIT_INDEX_FILE")])))
 })
 
 test_that("cruise_control() leaves generated files alone", {

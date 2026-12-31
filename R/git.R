@@ -8,16 +8,10 @@ git <- function(...) {
   # The message is needed in English, in the encoding of the session.
   # Signing a commit must not ask for a passphrase in the terminal.
   vars <- c(LANGUAGE = "en", GPG_TTY = "")
-  old <- Sys.getenv(names(vars), names = TRUE)
   stderr <- tempfile("git")
-  on.exit({
-    do.call(Sys.setenv, as.list(old))
-    unlink(stderr)
-  })
-  do.call(Sys.setenv, as.list(vars))
-
+  on.exit(unlink(stderr))
   args <- c("-c", "core.quotepath=off", ...)
-  out <- suppressWarnings(system2("git", shQuote(args), stdout = TRUE, stderr = stderr))
+  out <- with_envvars(vars, suppressWarnings(system2("git", shQuote(args), stdout = TRUE, stderr = stderr)))
   if (!is.null(attr(out, "status"))) {
     message <- readLines(stderr, warn = FALSE)
     if (any(grepl("not a git repository", message, fixed = TRUE))) {
@@ -64,4 +58,19 @@ git_changed <- function() {
     git("diff", "--name-only", "--no-renames", "--no-ext-diff", "--relative", "HEAD", "--", paths),
     git("ls-files", "--others", "--exclude-standard", "--", paths)
   )
+}
+
+# Evaluates `code` with these environment variables, `NA` unsets a variable
+with_envvars <- function(vars, code) {
+  old <- Sys.getenv(names(vars), unset = NA, names = TRUE)
+  set <- function(vars) {
+    Sys.unsetenv(names(vars)[is.na(vars)])
+    vars <- vars[!is.na(vars)]
+    if (length(vars) > 0) {
+      do.call(Sys.setenv, as.list(vars))
+    }
+  }
+  on.exit(set(old))
+  set(vars)
+  force(code)
 }

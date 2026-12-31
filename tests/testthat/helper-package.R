@@ -1,18 +1,3 @@
-# Evaluates `code` with these environment variables, `NA` unsets a variable
-with_envvars <- function(vars, code) {
-  old <- Sys.getenv(names(vars), unset = NA, names = TRUE)
-  set <- function(vars) {
-    Sys.unsetenv(names(vars)[is.na(vars)])
-    vars <- vars[!is.na(vars)]
-    if (length(vars) > 0) {
-      do.call(Sys.setenv, as.list(vars))
-    }
-  }
-  on.exit(set(old))
-  set(vars)
-  force(code)
-}
-
 # Evaluates `code` as if exactly this agent was running, by default none
 with_agent <- function(code, ...) {
   rlang::local_options(posit_assistant = NULL)
@@ -46,6 +31,8 @@ with_package <- function(code, r = "#' Title\nf <- function() NULL", description
   old <- setwd(dir)
   on.exit({
     setwd(old)
+    # Left behind by `devtools::document()`
+    unloadNamespace("pkg")
     unlink(dir, recursive = TRUE, force = TRUE)
   })
 
@@ -57,6 +44,10 @@ with_package <- function(code, r = "#' Title\nf <- function() NULL", description
   vars <- c(
     GIT_CONFIG_GLOBAL = if (.Platform$OS.type == "windows") "NUL" else "/dev/null",
     GIT_CONFIG_NOSYSTEM = "1",
+    GIT_CONFIG_COUNT = NA,
+    GIT_DIR = NA,
+    GIT_WORK_TREE = NA,
+    GIT_INDEX_FILE = NA,
     GIT_CEILING_DIRECTORIES = dirname(normalizePath(dir)),
     GIT_AUTHOR_NAME = "Test",
     GIT_AUTHOR_EMAIL = "test@example.com",
