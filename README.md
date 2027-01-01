@@ -30,6 +30,30 @@ Call [`roxygen2md::roxygen2md()`](https://roxygen2md.r-lib.org/reference/roxygen
 
 The substitutions are not completely safe, please carefully examine the results!
 
+## Goals and non-goals
+
+roxygen2md aims to:
+
+- Replace Rd syntax with its Markdown equivalent in the roxygen2 comments of the package's R files, for simple markup.
+  Currently covering `\emph{}`, `\bold{}` and `\strong{}`, `\href{}`, `\url{}`, `\code{}`, the `\link{}` variants and `\linkS4class{}`.
+- Enable Markdown in roxygen blocks: the `Config/roxygen2/markdown` field is added to `DESCRIPTION` when it is missing,
+  and when the field exists without Markdown enabled, you are told what to change.
+- Let you convert in stages through the `scope` argument,
+  which helps isolate mostly automated changes from changes that require review.
+- Point at what is left: [`find_rd()`](https://roxygen2md.r-lib.org/reference/find_rd.html) lists the roxygen2 comment lines in your R files that still contain Rd-like markup,
+  whether or not the conversion covers that markup, and its result shows in a markers pane when printed in RStudio.
+  Not every line it lists needs converting.
+
+It does not try to:
+
+- Run unattended:
+  [`roxygen2md()`](https://roxygen2md.r-lib.org/reference/roxygen2md.html) and [`find_rd()`](https://roxygen2md.r-lib.org/reference/find_rd.html) are designed for interactive use, the substitutions are not completely safe,
+  and you should carefully examine the results.
+- Find a Markdown translation for every nested construct:
+  replacements are incomplete and not perfect, and a manual or AI-assisted finish is likely to be required.
+- Convert sources in other encodings:
+  the package's `DESCRIPTION` must declare `UTF-8` or `ASCII`, so recode your files first if it does not.
+
 ## Installation
 
 Install from CRAN using
@@ -64,13 +88,13 @@ At any time, choose the item "Find Rd" from your "Addins" menu, or run [`find_rd
 For larger existing packages, a three-stage workflow is recommended,
 using `roxygen2md(scope = "none")`, `"simple"` and `"full"` in sequence:
 
-- `"none"` only adds `list(markdown = TRUE)` to the `Roxygen` field in `DESCRIPTION`
+- `"none"` only enables Markdown in `DESCRIPTION`
 - `"simple"` only converts elements like `\code{}` and `\emph{}`
 - `"full"` runs all conversions
 - `"unlink"` splits complicated `\code{}` tags with embedded `\link{}`
 
 This helps isolating mostly automated changes from changes that require review.
-After this [`find_rd()`](https://roxygen2md.r-lib.org/reference/find_rd.html) shows remaining Rd format artifacts that were not handled by the conversion.
+After this [`find_rd()`](https://roxygen2md.r-lib.org/reference/find_rd.html) shows the lines that still contain Rd-like markup.
 
 See <https://github.com/rstudio/rmarkdown/pull/1583> for an example conversion.
 
@@ -109,7 +133,7 @@ Review carefully, luckily `R CMD check` catches bad links introduced in this sta
 
 ### Manual conversion
 
-The [`find_rd()`](https://roxygen2md.r-lib.org/reference/find_rd.html) functions shows positions of Rd-like comments that were not handled by the conversion.
+The [`find_rd()`](https://roxygen2md.r-lib.org/reference/find_rd.html) function shows the positions of lines that still contain Rd-like markup.
 In RStudio, a markers pane will open.
 
 ## Limitations
@@ -118,7 +142,7 @@ The package's `DESCRIPTION` must have its `Encoding` field set to `UTF-8` or `AS
 
     Encoding: UTF-8
 
-If you use a different encoding, please recode your files with [`recode`](https://manpages.ubuntu.com/manpages/noble/man1/recode.1.html) or a similar tool and update the `Encoding` field before proceeding.
+If you use a different encoding, please recode your files with [`recode`](https://linux.die.net/man/1/recode) or a similar tool and update the `Encoding` field before proceeding.
 Example:
 
 ``` sh
