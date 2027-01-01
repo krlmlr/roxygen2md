@@ -1,7 +1,7 @@
 Package: roxygen2md
 Title: 'Roxygen' to 'Markdown'
-Version: 1.0.1.9042
-Date: 2026-12-10
+Version: 1.0.2
+Date: 2027-01-07
 Authors@R: c(
     person("Kirill", "Müller", , "kirill@cynkra.com", role = c("aut", "cre")),
     person("Heather", "Turner", role = "ctb")
@@ -20,10 +20,12 @@ Imports:
     tibble,
     usethis
 Suggests: 
+    roxygen2,
     rstudioapi,
-    testthat (>= 3.0.0)
+    testthat (>= 3.1.7)
 Config/Needs/website: tidyverse/tidytemplate
 Config/roxygen2/version: 8.1.2.9000
 Config/testthat/edition: 3
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
+Language: en-US
